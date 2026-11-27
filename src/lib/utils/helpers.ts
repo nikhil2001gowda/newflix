@@ -2,25 +2,20 @@ import {ProviderSource} from '../storage/extensionStorage';
 
 export const formatName = (name: string): string => {
   // Replace special characters with an underscore
-  return name.replaceAll(/[^a-zA-Z0-9]/g, '_');
+  return name.replace(/[^a-zA-Z0-9]/g, '_');
 };
 
-export const sanitizeSearchQuery = (text: string): string => {
-  return text
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-};
-
-const DEFAULT_REPO_NAME = 'vega-providers';
+const DEFAULT_REPO_NAME = 'newflix-providers';
 const DEFAULT_BRANCH = 'main';
 const RAW_GITHUB_HOST = 'raw.githubusercontent.com';
 const GITHUB_HOST = 'github.com';
 const CODEBERG_HOST = 'codeberg.org';
 const BITBUCKET_HOST = 'bitbucket.org';
 const GITLAB_HOST = 'gitlab.com';
+
+export const normalizeUrl = (url: string): string => {
+  return url.trim().replace(/\/+$/, '');
+};
 
 type SourceHost = 'github' | 'codeberg' | 'bitbucket' | 'gitlab';
 
@@ -337,16 +332,10 @@ export const createProviderSource = (value: string): ProviderSource => {
     throw new Error('Invalid provider source name');
   }
 
-  const authorName = match[1];
-  const repoName =
-    authorName.toLowerCase() === 'nikhil2001gowda'
-      ? 'newflix-providers'
-      : DEFAULT_REPO_NAME;
-
   return toProviderSource({
     host,
-    author: authorName,
-    repo: repoName,
+    author: match[1],
+    repo: DEFAULT_REPO_NAME,
     branch: DEFAULT_BRANCH,
   });
 };

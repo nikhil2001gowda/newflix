@@ -1,31 +1,26 @@
-import {NativeModules, Platform} from 'react-native';
-import {mainStorage} from '../storage/StorageService';
+import { invoke } from "@tauri-apps/api/core";
+import {isTauriRuntime} from "../../platform/host";
+import { mainStorage } from "../storage";
+import { frontendDiagnostics } from "./diagnostics";
 
 /**
- * Keeps the newest JS log lines in the same on-disk log as native code, so a
- * user can export them with a bug report. Lines are batched and sent to
- * native once a second.
+ * Keeps the newest frontend log lines in the same on-disk log as the Rust
+ * side (src-tauri/src/app_log.rs), so a user can export them with a bug
+ * report. Lines are batched and sent to Rust once a second.
  *
- * Always kept: console.info, console.warn, console.error and JS crashes.
+ * Always kept: console.info, console.warn, console.error, uncaught errors and
+ * unhandled promise rejections.
  * Kept only while detailed logging is on: console.log and console.debug.
  */
 
-const {VegaLog} = NativeModules;
-
-const DETAILED_UNTIL_KEY = 'logging.detailedUntil';
+const DETAILED_UNTIL_KEY = "logging.detailedUntil";
 const DETAILED_DURATION_MS = 24 * 60 * 60 * 1000;
 const FLUSH_INTERVAL_MS = 1000;
 const MAX_BATCH = 200;
 const MAX_LINE_CHARS = 4000;
-const MAX_STACK_LINES = 6;
 
-// Android log levels.
-const DEBUG = 3;
-const INFO = 4;
-const WARN = 5;
-const ERROR = 6;
-
-type Entry = [number, string, string];
+type Level = "debug" | "info" | "warn" | "error";
+type Entry = { level: Level; message: string };
 
 let pending: Entry[] = [];
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -34,14 +29,8 @@ let detailed = false;
 let installed = false;
 
 const formatArg = (arg: unknown): string => {
-  if (arg instanceof Error) {
-    // Bundle frames past the first few are promise plumbing and say nothing.
-    const lines = (arg.stack || `${arg.name}: ${arg.message}`).split('\n');
-    return lines.length > MAX_STACK_LINES
-      ? `${lines.slice(0, MAX_STACK_LINES).join('\n')}\n    … ${lines.length - MAX_STACK_LINES} more frames`
-      : lines.join('\n');
-  }
-  if (typeof arg === 'string') return arg;
+  if (arg instanceof Error) return arg.stack || `${arg.name}: ${arg.message}`;
+  if (typeof arg === "string") return arg;
   try {
     return JSON.stringify(arg) ?? String(arg);
   } catch {
@@ -49,71 +38,46 @@ const formatArg = (arg: unknown): string => {
   }
 };
 
-const flush = () => {
+const flush = async (): Promise<void> => {
   if (flushTimer) clearTimeout(flushTimer);
   flushTimer = null;
-  if (pending.length === 0 || !VegaLog) return;
-  const batch = pending;
+  if (pending.length === 0) return;
+  const entries = pending;
   pending = [];
   try {
-    VegaLog.writeBatch(batch);
+    await invoke("log_write_batch", { entries });
   } catch {}
 };
 
-// Library deprecation notices repeat on every screen view. They filled most of
-// the size-limited log file and pushed out the lines a bug report needs.
-const NOISE = [
-  'React Native Firebase namespaced API',
-  'InteractionManager has been deprecated',
-];
-
-// The same line repeated back to back is kept once, with a count.
-let lastMessage = '';
-let lastLevel = 0;
-let repeats = 0;
-
-const flushRepeats = () => {
-  if (repeats > 0) {
-    pending.push([lastLevel, 'VegaJS', `(previous line repeated ${repeats} more times)`]);
-    repeats = 0;
-  }
-};
-
-const record = (level: number, args: unknown[]) => {
-  if (!VegaLog) return;
-  let message = args.map(formatArg).join(' ');
-  if (NOISE.some(text => message.includes(text))) return;
-  if (message === lastMessage && level === lastLevel) {
-    repeats++;
-    return;
-  }
-  flushRepeats();
-  lastMessage = message;
-  lastLevel = level;
-  if (message.length > MAX_LINE_CHARS)
+const record = (level: Level, args: unknown[]) => {
+  let message = args.map(formatArg).join(" ");
+  if (message.length > MAX_LINE_CHARS) {
     message = `${message.slice(0, MAX_LINE_CHARS)}… (${message.length} chars)`;
-  pending.push([level, 'VegaJS', message]);
-  if (pending.length >= MAX_BATCH) flush();
-  else if (!flushTimer) flushTimer = setTimeout(flush, FLUSH_INTERVAL_MS);
+  }
+  pending.push({ level, message });
+  if (pending.length >= MAX_BATCH) void flush();
+  else if (!flushTimer) flushTimer = setTimeout(() => void flush(), FLUSH_INTERVAL_MS);
 };
+
+const readDetailedUntil = (): number =>
+  Number(mainStorage.getNumber(DETAILED_UNTIL_KEY) ?? 0) || 0;
 
 const applyDetailed = (enabled: boolean) => {
   detailed = enabled;
-  VegaLog?.setDetailed(enabled);
+  invoke("log_set_detailed", { enabled }).catch(() => {});
   if (detailedTimer) clearTimeout(detailedTimer);
   detailedTimer = null;
   if (enabled) {
-    const until = mainStorage.getNumber(DETAILED_UNTIL_KEY) ?? 0;
     // Turns itself off so nobody keeps it running by accident.
     detailedTimer = setTimeout(
       () => setDetailedLogging(false),
-      Math.max(0, until - Date.now()),
+      Math.max(0, readDetailedUntil() - Date.now()),
     );
   }
 };
 
 export const isDetailedLoggingEnabled = (): boolean =>
-  (mainStorage.getNumber(DETAILED_UNTIL_KEY) ?? 0) > Date.now();
+  readDetailedUntil() > Date.now();
 
 /** Detailed logging stays on for 24 hours, then turns itself off. */
 export const setDetailedLogging = (enabled: boolean): void => {
@@ -124,55 +88,76 @@ export const setDetailedLogging = (enabled: boolean): void => {
   applyDetailed(enabled);
 };
 
-export const shareLogs = async (extraHeader?: string): Promise<void> => {
-  if (!VegaLog) throw new Error('Logs are unavailable on this device');
-  flushRepeats();
-  flush();
-  await VegaLog.share(extraHeader ?? null);
+/** Asks where to save, then writes the logs there. False if cancelled. */
+export const exportLogs = async (extraHeader?: string): Promise<boolean> => {
+  await flush();
+  const { save } = await import("@tauri-apps/plugin-dialog");
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+  const path = await save({
+    title: "Export Vega logs",
+    defaultPath: `vega-logs-${stamp}.txt`,
+    filters: [{ name: "Text", extensions: ["txt"] }],
+  });
+  if (!path) return false;
+  const header = [frontendDiagnostics(), extraHeader]
+    .filter(Boolean)
+    .join("\n");
+  await invoke("log_export", { path, extraHeader: header });
+  return true;
 };
 
 export const clearLogs = async (): Promise<void> => {
   pending = [];
-  await VegaLog?.clear();
+  await invoke("log_clear");
 };
 
-/**
- * Routes console output into the log file. In release builds console.log and
- * console.debug skip logcat entirely, as before, and reach the file only while
- * detailed logging is on.
- */
-export const installVegaLog = (isDev: boolean): void => {
-  if (installed || Platform.OS !== 'android') return;
+/** Routes console output and uncaught errors into the log file. */
+export const installVegaLog = (): void => {
+  if (!isTauriRuntime()) return;
+  if (installed) return;
   installed = true;
   applyDetailed(isDetailedLoggingEnabled());
 
   const original = {
-    log: console.log,
-    debug: console.debug,
-    info: console.info,
-    warn: console.warn,
-    error: console.error,
+    log: console.log.bind(console),
+    debug: console.debug.bind(console),
+    info: console.info.bind(console),
+    warn: console.warn.bind(console),
+    error: console.error.bind(console),
   };
   const wrap =
-    (level: number, forward: ((...args: unknown[]) => void) | null, detailedOnly = false) =>
+    (level: Level, forward: (...args: unknown[]) => void, detailedOnly = false) =>
     (...args: unknown[]) => {
-      forward?.(...args);
+      forward(...args);
       if (!detailedOnly || detailed) record(level, args);
     };
 
-  // Native VegaLog prints file lines to logcat itself, so in release builds
-  // the console originals are skipped to avoid printing twice.
-  console.log = wrap(DEBUG, isDev ? original.log : null, true);
-  console.debug = wrap(DEBUG, isDev ? original.debug : null, true);
-  console.info = wrap(INFO, isDev ? original.info : null);
-  console.warn = wrap(WARN, isDev ? original.warn : null);
-  console.error = wrap(ERROR, isDev ? original.error : null);
+  console.log = wrap("debug", original.log, true);
+  console.debug = wrap("debug", original.debug, true);
+  console.info = wrap("info", original.info);
+  console.warn = wrap("warn", original.warn);
+  console.error = wrap("error", original.error);
 
-  const errorUtils = (global as any).ErrorUtils;
-  const previousHandler = errorUtils?.getGlobalHandler?.();
-  errorUtils?.setGlobalHandler?.((error: unknown, isFatal?: boolean) => {
-    record(ERROR, [`${isFatal ? 'Fatal' : 'Unhandled'} JS error:`, error]);
-    flush();
-    previousHandler?.(error, isFatal);
+  // index.html logs errors until this point; take over from it.
+  (window as { __vegaEarlyErrors?: () => void }).__vegaEarlyErrors?.();
+
+  window.addEventListener("error", (event) => {
+    record("error", [
+      "Uncaught error:",
+      event.error ?? `${event.message} (${event.filename}:${event.lineno})`,
+    ]);
+    void flush();
   });
+  window.addEventListener("unhandledrejection", (event) => {
+    record("error", ["Unhandled promise rejection:", event.reason]);
+    void flush();
+  });
+  window.addEventListener("beforeunload", () => void flush());
+
+  // Once per launch, so every exported log shows what this WebView supports.
+  setTimeout(() => {
+    try {
+      console.info(`[Diagnostics]\n${frontendDiagnostics()}`);
+    } catch {}
+  }, 0);
 };

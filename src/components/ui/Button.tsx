@@ -1,200 +1,57 @@
-import {
-  Button as NativeButton,
-  FilledTonalButton,
-  Host,
-  OutlinedButton,
-  Text,
-  TextButton,
-} from '@expo/ui/jetpack-compose';
-import {defaultMinSize} from '@expo/ui/jetpack-compose/modifiers';
-import React, {ReactNode} from 'react';
-import {ColorValue, Pressable, StyleSheet, Text as RNText, View, ViewStyle} from 'react-native';
-import {useM3Colors, useM3HostTheme} from '../../theme/M3PaletteContext';
-import {isTV} from '../../lib/tv';
-import {TVFocusable} from '../tv/TVFocusable';
-import {useTVFocusBorderColor} from '../../lib/tv/useTVFocusBorderColor';
+import * as React from "react";
+import { Slot } from "@radix-ui/react-slot";
+import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "../../lib/utils";
 
-type ButtonVariant =
-  | 'filled'
-  | 'tonal'
-  | 'outlined'
-  | 'text'
-  | 'destructive'
-  | 'white';
+const buttonVariants = cva(
+  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap font-semibold transition-[background-color,color,box-shadow,transform] duration-200 outline-none disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  {
+    variants: {
+      variant: {
+        filled:
+          "bg-primary-container text-on-primary-container shadow-sm hover:brightness-110 active:scale-[0.98]",
+        tonal:
+          "bg-primary-container text-on-primary-container hover:brightness-110 active:scale-[0.98]",
+        outline:
+          "border border-outline bg-transparent text-primary hover:bg-primary/10 active:scale-[0.98]",
+        ghost:
+          "bg-transparent text-on-surface hover:bg-surface-container-high active:scale-[0.98]",
+        danger:
+          "bg-error-container text-on-error-container hover:brightness-110 active:scale-[0.98]",
+      },
+      size: {
+        sm: "h-8 rounded-full px-3 text-xs [&_svg]:size-4",
+        default: "h-10 rounded-full px-5 text-sm [&_svg]:size-5",
+        lg: "h-12 rounded-full px-6 text-base [&_svg]:size-5",
+        icon: "size-10 rounded-full p-0 [&_svg]:size-5",
+      },
+    },
+    defaultVariants: {
+      variant: "filled",
+      size: "default",
+    },
+  },
+);
 
-interface ButtonProps {
-  children: ReactNode;
-  variant?: ButtonVariant;
-  compact?: boolean;
-  disabled?: boolean | null;
-  onPress?: () => void;
-  style?: ViewStyle;
-  testID?: string;
-  containerColor?: ColorValue;
-  contentColor?: ColorValue;
-  hasTVPreferredFocus?: boolean;
-  nextFocusUp?: number | null;
-  nextFocusDown?: number | null;
-  nextFocusLeft?: number | null;
-  nextFocusRight?: number | null;
-  onLayout?: (event: any) => void;
+export interface ButtonProps
+  extends
+    React.ButtonHTMLAttributes<HTMLButtonElement>,
+    VariantProps<typeof buttonVariants> {
+  asChild?: boolean;
 }
 
-const Button = React.forwardRef<View, ButtonProps>(({
-  children,
-  variant = 'filled',
-  compact = false,
-  disabled,
-  onPress,
-  style,
-  testID,
-  containerColor,
-  contentColor,
-  hasTVPreferredFocus,
-  nextFocusUp,
-  nextFocusDown,
-  nextFocusLeft,
-  nextFocusRight,
-  onLayout,
-}: ButtonProps, ref) => {
-  const colors = useM3Colors();
-  const hostTheme = useM3HostTheme();
-  const tvFocusBorderColor = useTVFocusBorderColor();
-  // Declared before the TV early return so hook order never depends on a
-  // branch (React Compiler skips components that call hooks conditionally).
-  const [tvFocused, setTvFocused] = React.useState(false);
-  const ButtonComponent =
-    variant === 'tonal'
-      ? FilledTonalButton
-      : variant === 'outlined'
-        ? OutlinedButton
-        : variant === 'text'
-          ? TextButton
-          : NativeButton;
-  const variantColors =
-    variant === 'destructive'
-      ? {containerColor: colors.error, contentColor: colors.onError}
-      : variant === 'white'
-        ? {containerColor: '#FFFFFF', contentColor: '#211F1E'}
-        : variant === 'filled'
-          ? {containerColor: colors.primary, contentColor: colors.onPrimary}
-          : variant === 'tonal'
-            ? {
-                containerColor: colors.secondaryContainer,
-                contentColor: colors.onSecondaryContainer,
-              }
-            : {contentColor: colors.primary};
-  const buttonColors = {
-    ...variantColors,
-    ...(containerColor ? {containerColor} : {}),
-    ...(contentColor ? {contentColor} : {}),
-  };
-
-  if (isTV) {
+const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ className, variant, size, asChild = false, ...props }, ref) => {
+    const Component = asChild ? Slot : "button";
     return (
-      <TVFocusable
+      <Component
         ref={ref}
-        onLayout={onLayout}
-        hasTVPreferredFocus={hasTVPreferredFocus}
-        nextFocusUp={nextFocusUp}
-        nextFocusDown={nextFocusDown}
-        nextFocusLeft={nextFocusLeft}
-        nextFocusRight={nextFocusRight}
-        onPress={onPress}
-        disabled={Boolean(disabled)}
-        borderRadius={compact ? 20 : 24}
-        focusScale={1.05}
-        testID={testID}
-        accessibilityRole="button"
-        style={[
-          {
-            alignSelf: 'flex-start',
-            borderRadius: compact ? 20 : 24,
-            backgroundColor: buttonColors.containerColor ?? 'transparent',
-            paddingHorizontal: compact ? 16 : 24,
-            paddingVertical: compact ? 8 : 12,
-            minWidth: compact ? 64 : 80,
-            minHeight: compact ? 40 : 48,
-            justifyContent: 'center',
-            alignItems: 'center',
-            borderWidth: variant === 'outlined' ? 1.5 : 0,
-            borderColor: variant === 'outlined' ? String(buttonColors.contentColor) : 'transparent',
-            opacity: disabled ? 0.4 : 1,
-          },
-          style,
-        ]}>
-        {typeof children === 'string' ? (
-          <RNText
-            style={{
-              color: String(buttonColors.contentColor),
-              fontSize: compact ? 13 : 15,
-              fontWeight: '700',
-            }}>
-            {children}
-          </RNText>
-        ) : (
-          children
-        )}
-      </TVFocusable>
-    );
-  }
-
-
-  return (
-    <View
-      style={[
-        {
-          alignSelf: 'flex-start',
-          borderRadius: 999,
-          overflow: 'hidden',
-          position: 'relative',
-          borderWidth: tvFocused ? 2.5 : 0,
-          borderColor: tvFocused ? tvFocusBorderColor : 'transparent',
-          transform: [{scale: tvFocused ? 1.06 : 1}],
-        },
-        style,
-      ]}>
-      <Host
-        matchContents
-        {...hostTheme}
-        pointerEvents="none">
-        <ButtonComponent
-          enabled={!disabled}
-          colors={buttonColors}
-          contentPadding={
-            compact
-              ? {start: 16, top: 8, end: 16, bottom: 8}
-              : {start: 24, top: 12, end: 24, bottom: 12}
-          }
-          modifiers={[
-            defaultMinSize({
-              minWidth: compact ? 64 : 80,
-              minHeight: compact ? 40 : 48,
-            }),
-          ]}>
-          <Text
-            color={String(buttonColors.contentColor)}
-            style={{typography: 'labelLarge', fontWeight: '700'}}>
-            {children}
-          </Text>
-        </ButtonComponent>
-      </Host>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{disabled: Boolean(disabled)}}
-        android_ripple={{color: String(colors.onSurfaceVariant)}}
-        disabled={Boolean(disabled)}
-        focusable={!disabled}
-        isTVSelectable={!disabled}
-        onFocus={() => setTvFocused(true)}
-        onBlur={() => setTvFocused(false)}
-        hitSlop={6}
-        onPress={onPress}
-        testID={testID}
-        style={StyleSheet.absoluteFill}
+        className={cn(buttonVariants({ variant, size }), className)}
+        {...props}
       />
-    </View>
-  );
-});
+    );
+  },
+);
+Button.displayName = "Button";
 
-export default Button;
+export { Button, buttonVariants };

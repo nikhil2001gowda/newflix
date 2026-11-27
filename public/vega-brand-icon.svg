@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Background Canvas Deep Space Gradient -->
+    <radialGradient id="canvasGrad" cx="50%" cy="40%" r="65%">
+      <stop offset="0%" stop-color="#141829"/>
+      <stop offset="60%" stop-color="#0a0c16"/>
+      <stop offset="100%" stop-color="#04050a"/>
+    </radialGradient>
+
+    <!-- Liquid Glass Rim Glow (Cyan to Electric Violet) -->
+    <linearGradient id="rimGrad" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="35%" stop-color="#00f0ff"/>
+      <stop offset="70%" stop-color="#818cf8"/>
+      <stop offset="100%" stop-color="#c084fc"/>
+    </linearGradient>
+
+    <!-- Inner Glass Ring Refraction Gradient -->
+    <linearGradient id="innerRingGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.8"/>
+      <stop offset="45%" stop-color="#6366f1" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#e0e7ff" stop-opacity="0.9"/>
+    </linearGradient>
+
+    <!-- Spoke Capsule Vibrant Glass Gradient -->
+    <linearGradient id="spokeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="30%" stop-color="#a5f3fc"/>
+      <stop offset="70%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#818cf8"/>
+    </linearGradient>
+
+    <!-- Specular Highlight Curve Gradient -->
+    <linearGradient id="specularGrad" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.75"/>
+      <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Center Aperture Ambient Flare -->
+    <radialGradient id="centerFlare" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#00f0ff" stop-opacity="0.6"/>
+      <stop offset="40%" stop-color="#6366f1" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Floating Glass Shadow Filter -->
+    <filter id="glassShadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="16" stdDeviation="20" flood-color="#00f0ff" flood-opacity="0.35"/>
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#8b5cf6" flood-opacity="0.45"/>
+    </filter>
+
+    <!-- Intense Prismatic Glow -->
+    <filter id="coreGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+    </filter>
+
+    <!-- Deep Ambient Occlusion -->
+    <filter id="ambientDark" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000000" flood-opacity="0.75"/>
+    </filter>
+  </defs>
+
+  <!-- 1. Squircle Dark Obsidian App Base Plate -->
+  <rect width="512" height="512" rx="116" fill="url(#canvasGrad)"/>
+  <rect width="506" height="506" x="3" y="3" rx="113" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="3"/>
+
+  <!-- Background Ambient Glow Core -->
+  <circle cx="256" cy="256" r="180" fill="url(#centerFlare)"/>
+
+  <!-- 2. LAYER 1: Deep Outer Liquid Bevel -->
+  <circle cx="256" cy="256" r="216" fill="none" stroke="rgba(6,182,212,0.15)" stroke-width="34" filter="url(#glassShadow)"/>
+  
+  <!-- Outer Main Metallic-Glass Ring -->
+  <circle cx="256" cy="256" r="216" fill="none" stroke="url(#rimGrad)" stroke-width="24" stroke-linecap="round"/>
+  
+  <!-- Outer Ring Top Edge Specular Glint (Glass Curve) -->
+  <path d="M 96 160 A 216 216 0 0 1 416 160" fill="none" stroke="url(#specularGrad)" stroke-width="7" opacity="0.8" stroke-linecap="round"/>
+
+  <!-- 3. LAYER 2: Middle Recessed Frosted Trench -->
+  <circle cx="256" cy="256" r="182" fill="rgba(15,23,42,0.55)" stroke="rgba(255,255,255,0.08)" stroke-width="2"/>
+
+  <!-- 4. LAYER 3: Inner Elevated Liquid Glass Ring -->
+  <circle cx="256" cy="256" r="154" fill="rgba(99,102,241,0.08)" stroke="url(#innerRingGrad)" stroke-width="18" filter="url(#ambientDark)"/>
+  
+  <!-- Inner Ring Specular Lip Highlight -->
+  <path d="M 148 185 A 154 154 0 0 1 364 185" fill="none" stroke="#ffffff" stroke-width="4.5" opacity="0.65" stroke-linecap="round"/>
+
+  <!-- Central Lens Caustic Base -->
+  <circle cx="256" cy="256" r="130" fill="rgba(3,7,18,0.7)"/>
+  <circle cx="256" cy="256" r="130" fill="url(#centerFlare)"/>
+
+  <!-- 5. LAYER 4: The 8-Spoke Radiating Aperture Burst (Modern Liquid Prisms) -->
+  <g filter="url(#coreGlow)" transform="translate(256, 256)">
+    <!-- 8 Symmetrically Arranged Rounded Capsules (45 deg increments) -->
+    <!-- Spoke 1 (Top / 0°) -->
+    <rect x="-9.5" y="-106" width="19" height="46" rx="9.5" fill="url(#spokeGrad)"/>
+    <!-- Spoke 2 (Top-Right / 45°) -->
+    <rect x="-9.5" y="-106" width="19" height="46" rx="9.5" fill="url(#spokeGrad)" transform="rotate(45)"/>
+    <!-- Spoke 3 (Right / 90°) -->
+    <rect x="-9.5" y="-106" width="19" height="46" rx="9.5" fill="url(#spokeGrad)" transform="rotate(90)"/>
+    <!-- Spoke 4 (Bottom-Right / 135°) -->
+    <rect x="-9.5" y="-106" width="19" height="46" rx="9.5" fill="url(#spokeGrad)" transform="rotate(135)"/>
+    <!-- Spoke 5 (Bottom / 180°) -->
+    <rect x="-9.5" y="-106" width="19" height="46" rx="9.5" fill="url(#spokeGrad)" transform="rotate(180)"/>
+    <!-- Spoke 6 (Bottom-Left / 225°) -->
+    <rect x="-9.5" y="-106" width="19" height="46" rx="9.5" fill="url(#spokeGrad)" transform="rotate(225)"/>
+    <!-- Spoke 7 (Left / 270°) -->
+    <rect x="-9.5" y="-106" width="19" height="46" rx="9.5" fill="url(#spokeGrad)" transform="rotate(270)"/>
+    <!-- Spoke 8 (Top-Left / 315°) -->
+    <rect x="-9.5" y="-106" width="19" height="46" rx="9.5" fill="url(#spokeGrad)" transform="rotate(315)"/>
+  </g>
+
+  <!-- 6. LAYER 5: Prismatic Center Jewel & Core Aperture -->
+  <!-- Floating center jewel with glass depth -->
+  <circle cx="256" cy="256" r="32" fill="url(#innerRingGrad)" opacity="0.35" filter="url(#coreGlow)"/>
+  <circle cx="256" cy="256" r="16" fill="#ffffff" opacity="0.9" filter="url(#coreGlow)"/>
+  <circle cx="256" cy="256" r="6" fill="#a5f3fc"/>
+
+  <!-- 7. TOP LENS GLASS SHEEN REFLECTION (3D Curved Glass Dome Effect) -->
+  <path d="M 90 200 C 130 90, 382 90, 422 200 C 352 165, 160 165, 90 200 Z" 
+        fill="url(#specularGrad)" 
+        opacity="0.32" 
+        style="mix-blend-mode: overlay;"/>
+</svg>

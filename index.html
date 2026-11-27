@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en" data-theme="oled">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <title>Drishya</title>
+  </head>
+
+  <body>
+    <div id="root"></div>
+    <script>
+      // Write errors to the app log before the main bundle's logger starts,
+      // so a failing module import does not leave only a black window.
+      (function () {
+        function send(message) {
+          try {
+            var t = window.__TAURI_INTERNALS__;
+            if (t) t.invoke("log_write_batch", { entries: [{ level: "error", message: "[Early] " + message }] });
+          } catch (e) {}
+        }
+        function onError(e) {
+          var err = e.error || e.reason;
+          send((err && err.stack) || (err && err.message) || e.message || String(err));
+        }
+        // Ctrl+Alt+Shift+I (Cmd+Option+Shift+I on macOS) always toggles
+        // developer tools, even with the setting off or the UI broken.
+        window.addEventListener(
+          "keydown",
+          function (e) {
+            if (!window.__TAURI_INTERNALS__) return;
+            if (e.code !== "KeyI" || !e.altKey || !e.shiftKey || !(e.ctrlKey || e.metaKey)) return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            try {
+              window.__TAURI_INTERNALS__.invoke("toggle_devtools");
+            } catch (err) {}
+          },
+          true,
+        );
+        window.addEventListener("error", onError);
+        window.addEventListener("unhandledrejection", onError);
+        window.__vegaEarlyErrors = function () {
+          window.removeEventListener("error", onError);
+          window.removeEventListener("unhandledrejection", onError);
+        };
+      })();
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

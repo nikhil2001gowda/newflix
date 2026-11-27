@@ -1,47 +1,48 @@
 ![vega-high-resolution-logo-transparent](https://github.com/Zenda-Cross/vega-app/assets/143804558/b2eb446f-8e7f-4800-81e1-3320c82f33de)
 
-# Vega-App
-Android app for streaming and casting media.
+# Vega-Desktop
+Native Desktop app for streaming media (Windows, macOS, Linux).
 ### Features
-- Stream and Download.
-- Cast support: Google Cast/DLNA with custom remuxer supports embedded audio and sub track change support.
+- Bring your own sources.
+- Stream and Download Ad-Free.
+- Multi Audio and external Subs support.
 - WatchList.
-- External player and Downloader support.
-- Sync with desktop app
-- Create custom plugins.
+- Desktop-native, hardware-accelerated video player (MPV).
+- Sync with mobile app
 <br>
 
 [![Discord](https://custom-icon-badges.demolab.com/badge/-Join_Discord-6567a5?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/cr42m6maWy)
 
 ___
 
-## Download ![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/vega-org/vega-app/total?link=https%3A%2F%2Fgithub.com%2Fvega-org%2Fvega-app%2Freleases&label=Github%20Downloads)
-<!-- > <sub>Download Universal version if you are confused about armeabi-v7a or arm64-v8a or follow this guide https://vega.8man.in/guide/.</sub> -->
+## Download ![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/vega-org/vega-desktop/total?link=https%3A%2F%2Fgithub.com%2Fvega-org%2Fvega-desktop%2Freleases&label=Github%20Downloads)
 
-<a href="https://play.google.com/store/apps/details?id=vega.app">
-  <img src="https://appure.io/badges/playstore/en.svg" width="200" alt="Get it on Google Play">
+<a href="https://apps.microsoft.com/detail/9n3fdt30wdlb?referrer=appbadge&mode=full" target="_blank"  rel="noopener noreferrer">
+	<img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200"/>
 </a>
 
-[![Download Apk](https://custom-icon-badges.demolab.com/badge/-Download_From_Github-black?style=for-the-badge&logo=download&logoColor=white)](https://github.com/vega-org/vega-app/releases/latest)
+[![Download Apk](https://custom-icon-badges.demolab.com/badge/-Website-tomato?style=for-the-badge&logo=download&logoColor=white)](https://vega-app.in/#desktop)
 
-[![Download Apk](https://custom-icon-badges.demolab.com/badge/-Website-tomato?style=for-the-badge&logo=download&logoColor=white)](https://vega.8man.in/#mobile)
+[![Download Installers](https://custom-icon-badges.demolab.com/badge/-Download_From_Github-black?style=for-the-badge&logo=download&logoColor=white)](https://github.com/vega-org/vega-desktop/releases/latest)
 
-## Vega for Desktop 
-https://github.com/vega-org/vega-desktop
+## Vega for Mobile
+https://github.com/vega-org/vega-app
 
+## Vega for Web
+https://web.vega-app.in
 
 <br>
 
-## Add or Create Provider source
-> [!TIP]
-> Follow the guide here https://vega.8man.in/guide/adding-providers
 
-##
-<!--  ![Screenshots](https://github.com/user-attachments/assets/b86af756-e66e-4ae7-b2af-61b25cfd8d4e) -->
-<!--<img width="2712" height="1220" alt="Screenshot_2026-08-11-20-07-17-817_com vega" src="https://github.com/user-attachments/assets/e7de4085-fcb1-4504-92e3-a4f011adc879" /> -->
-Play any local or remote video
-<img width="2946" height="1324" alt="Untitled design" src="https://github.com/user-attachments/assets/76b6adee-861d-4cc9-88c7-d029d0ab2137" />
+### Sreenshots
+<img width="2047" height="1077" alt="Screenshot 2026-06-26 112125" src="https://github.com/user-attachments/assets/ade6354c-cc1c-448a-a353-dc6912246471" />
+<details>
+  <summary>More</summary>
+  <img width="853" height="445" alt="Screenshot 2026-06-26 113245" src="https://github.com/user-attachments/assets/28e7a630-a822-4dc5-9a26-f102ac3b0240" />
+  <img width="853" height="444" alt="Screenshot 2026-06-26 113101" src="https://github.com/user-attachments/assets/43f2119a-b61c-498e-8421-00cd9ca8f3da" />
+  <img width="2042" height="1087" alt="Screenshot 2026-06-26 112352" src="https://github.com/user-attachments/assets/ad8692ac-d9ed-4784-b4e1-3243cd16d966" />
 
+</details>
 
 
 ___
@@ -49,56 +50,46 @@ ___
 ## Stack
 <p align="left">
      
-[![React-Native](https://custom-icon-badges.demolab.com/badge/-React_Native-287aad?style=for-the-badge&logo=react&logoColor=white)](https://reactnative.dev/)
+[![Tauri](https://custom-icon-badges.demolab.com/badge/-Tauri-24C8DB?style=for-the-badge&logo=tauri&logoColor=white)](https://tauri.app/)
+[![React](https://custom-icon-badges.demolab.com/badge/-React-287aad?style=for-the-badge&logo=react&logoColor=white)](https://react.dev/)
 [![TypeScript](https://custom-icon-badges.demolab.com/badge/Typescript-3078C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![NativeWind](https://custom-icon-badges.demolab.com/badge/Native_Wind-0CA6E9?style=for-the-badge&logo=tailwind&logoColor=white)](https://www.nativewind.dev/)
-[![React-Navigation](https://custom-icon-badges.demolab.com/badge/React_Navigation-6838d9?style=for-the-badge&logo=menu&logoColor=white)](https://reactnavigation.org/)
-[![Expo-Modules](https://custom-icon-badges.demolab.com/badge/Expo_Modules-black?style=for-the-badge&logo=expo&logoColor=white)](https://docs.expo.dev/modules/overview/)
-[![React-Native-Video](https://custom-icon-badges.demolab.com/badge/React_native_video-38d9c9?style=for-the-badge&logo=video&logoColor=white)](https://thewidlarzgroup.github.io/react-native-video/)
-[![MMKV-Storage](https://custom-icon-badges.demolab.com/badge/MMKV_Storage-yellow?style=for-the-badge&logo=zap&logoColor=white)](https://github.com/mrousavy/react-native-mmkv)
-
-
+[![Vite](https://custom-icon-badges.demolab.com/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
+[![Zustand](https://custom-icon-badges.demolab.com/badge/Zustand-443E38?style=for-the-badge&logo=react&logoColor=white)](https://zustand-demo.pmnd.rs/)
 
 </p>
 
 ## Build and Dev
-0. Set-up React Native environment if you haven't already. [Guide](https://reactnative.dev/docs/set-up-your-environment)
+0. Set up Tauri environment if you haven't already. [Guide](https://tauri.app/v1/guides/getting-started/prerequisites)
 
 1. clone
      ```bash
-     git clone https://github.com/vega-org/vega-app.git
-     ```
-     ```
-     cd vega-app
+     git clone https://github.com/vega-org/vega-desktop.git
+     cd vega-desktop
      ```
 2. Install
-     ```
+     ```bash
      npm install
      ```
-3. Prebuild
-   ```
-    npx expo prebuild -p android --clean
-   ```
-5. Open metro dev server
-Dev
+3. Open dev server & desktop app
+     ```bash
+     npm run tauri dev
      ```
-     npm run android
+4. Build production installers (.exe, .dmg, .AppImage)
+     ```bash
+     npm run tauri build
      ```
-Build apk/aab
-https://reactnative.dev/docs/signed-apk-android
 
 ---
 > [!IMPORTANT]
-> Vega App does not host, store, or provide any media content. It is not affiliated with or connected to any external providers or extensions. All content accessed through the app is managed and sourced directly by the user via third-party tools or integrations. Vega App has no control over it.
+> Vega Desktop does not host, store, or provide any media content. It is not affiliated with or connected to any external providers or extensions. All content accessed through the app is managed and sourced directly by the user via third-party tools or integrations. Vega Desktop has no control over it.
 
 
 ## Leave a star if this was helpful
 
-<a href="https://www.star-history.com/?repos=vega-org%2Fvega-app&type=date&legend=top-left">
+<a href="https://www.star-history.com/?repos=vega-org%2Fvega-desktop&type=date&legend=top-left">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=vega-org/vega-app&type=date&theme=dark&legend=top-left&sealed_token=ajfKjwdP9VUHI3OOuOW40FrTlJWZRFXQqjUVf51d1HcT6QFCcR2mvv8ykA_FM5u7a9rqhzNtERwdQjth0A63L5tRJ6ImisXf5ktSU4eYU-SB1m3-xp5HOQ" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=vega-org/vega-app&type=date&legend=top-left&sealed_token=ajfKjwdP9VUHI3OOuOW40FrTlJWZRFXQqjUVf51d1HcT6QFCcR2mvv8ykA_FM5u7a9rqhzNtERwdQjth0A63L5tRJ6ImisXf5ktSU4eYU-SB1m3-xp5HOQ" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=vega-org/vega-app&type=date&legend=top-left&sealed_token=ajfKjwdP9VUHI3OOuOW40FrTlJWZRFXQqjUVf51d1HcT6QFCcR2mvv8ykA_FM5u7a9rqhzNtERwdQjth0A63L5tRJ6ImisXf5ktSU4eYU-SB1m3-xp5HOQ" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=vega-org/vega-desktop&type=date&theme=dark&legend=top-left&sealed_token=Mc7MDJCA35XmRx1ycfPVcXq4cnRqiQX_7PruvIWc6XGQhApqIDC79vStshevTXUwV5VoBB63uYI1HQQF2L7zvc4jBzX7NYHYo4k9fW2pPLbuMbk_hfLD_w" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=vega-org/vega-desktop&type=date&legend=top-left&sealed_token=Mc7MDJCA35XmRx1ycfPVcXq4cnRqiQX_7PruvIWc6XGQhApqIDC79vStshevTXUwV5VoBB63uYI1HQQF2L7zvc4jBzX7NYHYo4k9fW2pPLbuMbk_hfLD_w" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=vega-org/vega-desktop&type=date&legend=top-left&sealed_token=Mc7MDJCA35XmRx1ycfPVcXq4cnRqiQX_7PruvIWc6XGQhApqIDC79vStshevTXUwV5VoBB63uYI1HQQF2L7zvc4jBzX7NYHYo4k9fW2pPLbuMbk_hfLD_w" />
  </picture>
 </a>
-

@@ -1,127 +1,14 @@
-import {normalizePlayerControlStyle, PlayerControlStyle} from '../player/controlStyle';
-import {mainStorage} from './StorageService';
-import {normalizePlayerControlLayout, PlayerControlLayout, PlayerControlId, PLAYER_CONTROL_IDS} from '../player/controlLayout';
-import {
-  DownloadLocationConfig,
-  getDownloadLocationDisplayValue,
-  parseDownloadLocation,
-  serializeDownloadLocation,
-} from '../downloadLocation';
+import { invoke } from "@tauri-apps/api/core";
+import {isTauriRuntime} from "../../platform/host";
+import {isTelevisionDevice} from "../../platform/deviceLayout";
+import { mainStorage } from "./StorageService";
 
 /**
  * Storage keys for settings
  */
-export enum SettingsKeys {
-  // UI preferences
-  PRIMARY_COLOR = 'primaryColor',
-  IS_CUSTOM_THEME = 'isCustomTheme',
-  SHOW_TAB_BAR_LABELS = 'showTabBarLabels',
-  HIDE_DOWNLOADS_TAB = 'hideDownloadsTab',
-  SHOW_CONTINUE_WATCHING = 'showContinueWatching',
-  CUSTOM_COLOR = 'customColor',
-  ACCENT_SOURCE = 'accentSource',
-  LAUNCHER_ICON = 'launcherIcon',
-  DYNAMIC_INFO_ACCENT = 'dynamicInfoAccent',
-  // Feedback settings
-  HAPTIC_FEEDBACK = 'hapticFeedback',
-  NOTIFICATIONS_ENABLED = 'notificationsEnabled',
+export type PlayerEngineKind = "builtin" | "mpv" | "libmedia";
+export type VerificationWindowPolicy = "block" | "ask" | "allow";
 
-  // Update settings
-  AUTO_CHECK_UPDATE = 'autoCheckUpdate',
-  AUTO_DOWNLOAD = 'autoDownload',
-
-  // Player settings
-  OPEN_VIDEOS_FROM_OTHER_APPS = 'openVideosFromOtherApps',
-  SHOW_MEDIA_CONTROLS = 'showMediaControls',
-  SHOW_HAMBURGER_MENU = 'showHamburgerMenu',
-  HIDE_SEEK_BUTTONS = 'hideSeekButtons',
-  SHOW_PLAYER_EPISODE_SIDEBAR = 'showPlayerEpisodeSidebar',
-  AUTO_PLAY_NEXT_EPISODE = 'autoPlayNextEpisode',
-  SHOW_SLEEP_TIMER = 'showSleepTimer',
-  AMBIENT_VIDEO = 'ambientVideo',
-  AMBIENT_INTENSITY = 'ambientIntensity',
-  AMBIENT_SPREAD = 'ambientSpread',
-  AMBIENT_RESPONSE = 'ambientResponseMs',
-  ENABLE_2X_GESTURE = 'enable2xGesture',
-  ENABLE_SWIPE_GESTURE = 'enableSwipeGesture',
-  ENABLE_VOLUME_BOOST = 'enableVolumeBoost',
-  FORWARD_BUFFER_MB = 'forwardBufferMB',
-  BACK_BUFFER_MB = 'backBufferMB',
-  SEEK_INTERVAL = 'seekInterval',
-  PLAYBACK_SPEED = 'playbackSpeed',
-  DEFAULT_RESIZE_MODE = 'defaultResizeMode',
-  PLAYER_CONTROL_LAYOUT = 'playerControlLayout',
-  PLAYER_CONTROL_STYLE = 'playerControlStyle',
-  HIDDEN_PLAYER_CONTROLS = 'hiddenPlayerControls',
-
-  // Quality settings
-  EXCLUDED_QUALITIES = 'excludedQualities',
-
-  // Provider list order picked in the provider drawer
-  PROVIDER_ORDER = 'providerOrder',
-
-  // Download settings
-  DOWNLOAD_LOCATION = 'downloadLocation',
-  DOWNLOAD_CONCURRENCY = 'downloadConcurrency',
-  AUTO_DOWNLOAD_SERVER_FALLBACK = 'autoDownloadServerFallback',
-  DOWNLOAD_CONNECTIONS = 'downloadConnections',
-  PARALLEL_STREAMING = 'parallelStreaming',
-
-  // Subtitle settings
-  SUBTITLE_FONT_SIZE = 'subtitleFontSize',
-  SUBTITLE_OPACITY = 'subtitleOpacity',
-  SUBTITLE_TEXT_OPACITY = 'subtitleTextOpacity',
-  SUBTITLE_BOTTOM_PADDING = 'subtitleBottomPadding',
-  SUBTITLE_TEXT_COLOR = 'subtitleTextColor',
-  SUBTITLE_FONT_FAMILY = 'subtitleFontFamily',
-  SUBTITLE_EDGE_TYPE = 'subtitleEdgeType',
-  SUBTITLE_EDGE_COLOR = 'subtitleEdgeColor',
-  SUBTITLE_OUTLINE_WIDTH = 'subtitleOutlineWidth',
-
-  LIST_VIEW_TYPE = 'viewType',
-
-  // Telemetry (privacy)
-  TELEMETRY_OPT_IN = 'telemetryOptIn',
-
-  // Metadata services
-  TMDB_API_KEY = 'tmdbApiKey',
-  TMDB_API_KEY_REVISION = 'tmdbApiKeyRevision',
-
-  // DNS over HTTPS
-  DOH_ENABLED = 'dohEnabled',
-  DOH_PROVIDER = 'dohProvider',
-  DOH_CUSTOM_URL = 'dohCustomUrl',
-
-  // Cloudflare WARP
-  WARP_ENABLED = 'warpEnabled',
-
-  // ByeDPI Anti-DPI
-  BYEDPI_ENABLED = 'byedpiEnabled',
-  BYEDPI_CMD_ARGS = 'byedpiCmdArgs',
-
-  // Webview
-  SKIP_IN_APP_WEBVIEW = 'skipInAppWebview',
-
-  // Remote Playback
-  ALWAYS_CAST_MODE = 'alwaysCastMode',
-  ASK_LOCAL_FILE_FIRST = 'askLocalFileFirst',
-  TORRENT_FULL_DOWNLOAD = 'torrentFullDownload',
-}
-
-/**
- * Settings storage manager
- */
-/**
- * Buffer size choices in MB. Size, not time: a minute of a 50 GB remux is far
- * bigger than a minute of a small encode. The patched native load control
- * enforces both caps (and never exceeds 35% of the app heap).
- */
-export const BUFFER_LIMITS = {
-  forwardMin: 16,
-  forwardMax: 256,
-  backMax: 128,
-  step: 16,
-} as const;
 /** Connections one download may open; servers that refuse extra ones lower it. */
 export const MIN_DOWNLOAD_CONNECTIONS = 1;
 export const MAX_DOWNLOAD_CONNECTIONS = 16;
@@ -132,99 +19,103 @@ const isValidConnectionCount = (value: number | undefined): value is number =>
   (value as number) >= MIN_DOWNLOAD_CONNECTIONS &&
   (value as number) <= MAX_DOWNLOAD_CONNECTIONS;
 
-/** Seek steps in seconds, from 5 to 90 in increments of 5. */
-export const SEEK_INTERVAL_OPTIONS = [
-  5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90,
-] as const;
-const DEFAULT_SEEK_INTERVAL = 10;
+export enum SettingsKeys {
+  // UI preferences
+  PRIMARY_COLOR = "primaryColor",
+  IS_CUSTOM_THEME = "isCustomTheme",
+  SHOW_TAB_BAR_LABELS = "showTabBarLabels",
+  CUSTOM_COLOR = "customColor",
+  TV_MODE_ENABLED = "tvModeEnabled",
+  UI_SCALE = "uiScale",
+  VERIFICATION_WINDOWS = "verificationWindows",
+  INFO_PAGE_DYNAMIC_THEME = "infoPageDynamicTheme",
+  SHOW_CONTINUE_WATCHING = "showContinueWatching",
+  // Feedback settings
+  HAPTIC_FEEDBACK = "hapticFeedback",
+  NOTIFICATIONS_ENABLED = "notificationsEnabled",
 
-const isValidSeekInterval = (value: number | undefined): value is number =>
-  (SEEK_INTERVAL_OPTIONS as readonly number[]).includes(value as number);
-/** Speeds offered by the player speed picker. */
-export const PLAYBACK_SPEEDS = [
-  0.25, 0.5, 0.75, 1.0, 1.25, 1.35, 1.5, 1.75, 2,
-] as const;
-export const PLAYBACK_SPEED_MIN = 0.25;
-export const PLAYBACK_SPEED_MAX = 2;
-export const PLAYBACK_SPEED_STEP = 0.05;
-const DEFAULT_PLAYBACK_SPEED = 1.0;
+  // Update settings
+  AUTO_CHECK_UPDATE = "autoCheckUpdate",
+  AUTO_DOWNLOAD = "autoDownload",
+  AUTO_UPDATE_PROVIDERS = "autoUpdateProviders",
 
-/** Video fit modes in the order the player button cycles through them. */
-export const PLAYER_RESIZE_MODES = [
-  {mode: 'none', label: 'Fit'},
-  {mode: 'cover', label: 'Cover'},
-  {mode: 'stretch', label: 'Stretch'},
-  {mode: 'contain', label: 'Contain'},
-] as const;
-export type PlayerResizeMode = (typeof PLAYER_RESIZE_MODES)[number]['mode'];
-const DEFAULT_RESIZE_MODE: PlayerResizeMode = 'none';
+  // Player settings
+  SHOW_MEDIA_CONTROLS = "showMediaControls",
+  SHOW_HAMBURGER_MENU = "showHamburgerMenu",
+  HIDE_SEEK_BUTTONS = "hideSeekButtons",
+  SHOW_PLAYER_EPISODE_SIDEBAR = "showPlayerEpisodeSidebar",
+  ENABLE_2X_GESTURE = "enable2xGesture",
+  ENABLE_SWIPE_GESTURE = "enableSwipeGesture",
 
-const isPlayerResizeMode = (value: unknown): value is PlayerResizeMode =>
-  PLAYER_RESIZE_MODES.some(option => option.mode === value);
+  // Quality settings
+  EXCLUDED_QUALITIES = "excludedQualities",
 
-const isAllowedPlaybackSpeed = (value: unknown): value is number =>
-  typeof value === 'number' &&
-  Number.isFinite(value) &&
-  value >= PLAYBACK_SPEED_MIN && value <= PLAYBACK_SPEED_MAX &&
-  Math.abs(value / PLAYBACK_SPEED_STEP - Math.round(value / PLAYBACK_SPEED_STEP)) < 1e-6;
+  // Download settings
+  DOWNLOAD_LOCATION = "downloadLocation",
+  DOWNLOAD_CONCURRENCY = "downloadConcurrency",
+  DOWNLOAD_CONNECTIONS = "downloadConnections",
 
-const DEFAULT_FORWARD_BUFFER_MB = 64;
-const DEFAULT_BACK_BUFFER_MB = 0;
+  // Subtitle settings
+  SUBTITLE_FONT_SIZE = "subtitleFontSize",
+  SUBTITLE_FONT_FAMILY = "subtitleFontFamily",
+  SUBTITLE_FONT_WEIGHT = "subtitleFontWeight",
+  SUBTITLE_OUTLINE_SIZE = "subtitleOutlineSize",
+  SUBTITLE_BOTTOM_PADDING = "subtitleBottomPadding",
+  SUBTITLE_TEXT_COLOR = "subtitleTextColor",
+  SUBTITLE_OUTLINE_COLOR = "subtitleOutlineColor",
+  SUBTITLE_SHADOW_COLOR = "subtitleShadowColor",
+  SUBTITLE_SHADOW_SIZE = "subtitleShadowSize",
+  SUBTITLE_SHADOW_STYLE = "subtitleShadowStyle",
 
-/** Rounds to the slider step and clamps; falls back for missing values. */
-const clampBufferMB = (
-  value: number | undefined,
-  min: number,
-  max: number,
-  fallback: number,
-): number => {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
-  const stepped = Math.round(value / BUFFER_LIMITS.step) * BUFFER_LIMITS.step;
-  return Math.min(Math.max(stepped, min), max);
-};
+  LIST_VIEW_TYPE = "viewType",
 
+  // Telemetry (privacy)
+  TELEMETRY_OPT_IN = "telemetryOptIn",
+
+  // Advanced settings
+  HARDWARE_ACCELERATION = "hardwareAcceleration",
+  DEVTOOLS_SHORTCUTS_ENABLED = "devtoolsShortcutsEnabled",
+  TMDB_API_KEY = "tmdbApiKey",
+  TMDB_API_KEY_REVISION = "tmdbApiKeyRevision",
+  EXTERNAL_PLAYER_ENABLED = "externalPlayerEnabled",
+  VLC_ENABLED = "vlcEnabled",
+  VLC_PATH = "vlcPath",
+  PLAYER_ZOOM = "playerZoom",
+  PLAYER_ENGINE = "playerEngine",
+  WARP_ENABLED = "warpEnabled",
+  BYEDPI_ENABLED = "byedpiEnabled",
+  BYEDPI_CMD_ARGS = "byedpiCmdArgs",
+}
+
+/**
+ * Settings storage manager
+ */
 export class SettingsStorage {
-  isOpenVideosFromOtherAppsEnabled(): boolean {
-    return mainStorage.getBool(SettingsKeys.OPEN_VIDEOS_FROM_OTHER_APPS, true);
+  getUiScale(): number {
+    const value = mainStorage.getNumber(SettingsKeys.UI_SCALE);
+    return typeof value === 'number' && Number.isFinite(value) ? Math.max(75, Math.min(200, value)) : 100;
   }
 
-  setOpenVideosFromOtherAppsEnabled(enabled: boolean): void {
-    mainStorage.setBool(SettingsKeys.OPEN_VIDEOS_FROM_OTHER_APPS, enabled);
+  setUiScale(value: number): void {
+    const scale = Number.isFinite(value) ? Math.max(75, Math.min(200, value)) : 100;
+    mainStorage.setNumber(SettingsKeys.UI_SCALE, scale);
+    window.dispatchEvent(new Event('vega-ui-scale-change'));
   }
 
-  isAlwaysCastMode(): boolean {
-    return mainStorage.getBool(SettingsKeys.ALWAYS_CAST_MODE);
+  getVerificationWindowPolicy(): VerificationWindowPolicy {
+    const value = mainStorage.getString(SettingsKeys.VERIFICATION_WINDOWS);
+    return value === 'block' || value === 'allow' ? value : 'ask';
   }
 
-  setAlwaysCastMode(enabled: boolean): void {
-    mainStorage.setBool(SettingsKeys.ALWAYS_CAST_MODE, enabled);
-  }
-
-  /**
-   * Opt-in (off by default): when on, tapping a movie/episode first offers to
-   * play a file from this device, and only loads online streams if the user
-   * declines.
-   */
-  isAskLocalFileFirst(): boolean {
-    return mainStorage.getBool(SettingsKeys.ASK_LOCAL_FILE_FIRST, false);
-  }
-
-  setAskLocalFileFirst(enabled: boolean): void {
-    mainStorage.setBool(SettingsKeys.ASK_LOCAL_FILE_FIRST, enabled);
-  }
-
-  /** Off: a torrent downloads only about a minute ahead of playback. */
-  isTorrentFullDownload(): boolean {
-    return mainStorage.getBool(SettingsKeys.TORRENT_FULL_DOWNLOAD, true);
-  }
-
-  setTorrentFullDownload(enabled: boolean): void {
-    mainStorage.setBool(SettingsKeys.TORRENT_FULL_DOWNLOAD, enabled);
+  setVerificationWindowPolicy(value: VerificationWindowPolicy): void {
+    if (!['block', 'ask', 'allow'].includes(value)) throw new Error('Invalid verification-window policy');
+    mainStorage.setString(SettingsKeys.VERIFICATION_WINDOWS, value);
+    window.dispatchEvent(new Event('vega-verification-policy-change'));
   }
 
   // Theme settings
   getPrimaryColor(): string {
-    return mainStorage.getString(SettingsKeys.PRIMARY_COLOR) || '#FFFFFF';
+    return mainStorage.getString(SettingsKeys.PRIMARY_COLOR) || "#FFFFFF";
   }
 
   setPrimaryColor(color: string): void {
@@ -240,75 +131,115 @@ export class SettingsStorage {
   }
 
   getCustomColor(): string {
-    return mainStorage.getString(SettingsKeys.CUSTOM_COLOR) || '#FFFFFF';
+    return mainStorage.getString(SettingsKeys.CUSTOM_COLOR) || "#FF6347";
   }
 
   setCustomColor(color: string): void {
     mainStorage.setString(SettingsKeys.CUSTOM_COLOR, color);
   }
 
-  /**
-   * Accent source for the Material 3 palette. `wallpaper` follows Material You
-   * (Android 12+), `custom` derives the palette from the stored seed color.
-   */
-  getAccentSource(): 'wallpaper' | 'custom' {
-    return mainStorage.getString(SettingsKeys.ACCENT_SOURCE) === 'wallpaper'
-      ? 'wallpaper'
-      : 'custom';
-  }
-
-  setAccentSource(source: 'wallpaper' | 'custom'): void {
-    mainStorage.setString(SettingsKeys.ACCENT_SOURCE, source);
-  }
-
-  isDynamicInfoAccentEnabled(): boolean {
-    return mainStorage.getBool(SettingsKeys.DYNAMIC_INFO_ACCENT, true);
-  }
-
-  setDynamicInfoAccentEnabled(enabled: boolean): void {
-    mainStorage.setBool(SettingsKeys.DYNAMIC_INFO_ACCENT, enabled);
-  }
-
-  getLauncherIcon(): 'white' | 'tomato' | 'gray' | 'blue' | 'lavender' {
-    const icon = mainStorage.getString(SettingsKeys.LAUNCHER_ICON);
-    return icon === 'white' ||
-      icon === 'gray' ||
-      icon === 'blue' ||
-      icon === 'lavender'
-      ? icon
-      : 'white';
-  }
-
-  setLauncherIcon(
-    icon: 'white' | 'tomato' | 'gray' | 'blue' | 'lavender',
-  ): void {
-    mainStorage.setString(SettingsKeys.LAUNCHER_ICON, icon);
-  }
-
   // UI preferences
   showTabBarLabels(): boolean {
-    return mainStorage.getBool(SettingsKeys.SHOW_TAB_BAR_LABELS, true);
+    return mainStorage.getBool(SettingsKeys.SHOW_TAB_BAR_LABELS, false);
   }
 
   setShowTabBarLabels(show: boolean): void {
     mainStorage.setBool(SettingsKeys.SHOW_TAB_BAR_LABELS, show);
   }
 
-  hideDownloadsTab(): boolean {
-    return mainStorage.getBool(SettingsKeys.HIDE_DOWNLOADS_TAB, false);
+  isTvModeEnabled(): boolean {
+    const isTv = typeof navigator !== "undefined" && isTelevisionDevice();
+    return mainStorage.getBool(SettingsKeys.TV_MODE_ENABLED, isTv);
   }
 
-  setHideDownloadsTab(hide: boolean): void {
-    mainStorage.setBool(SettingsKeys.HIDE_DOWNLOADS_TAB, hide);
+  setTvModeEnabled(enabled: boolean): void {
+    mainStorage.setBool(SettingsKeys.TV_MODE_ENABLED, enabled);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("vega_tv_mode_changed"));
+    }
   }
 
-  /** Continue watching row on Home. Playback positions are saved either way. */
+  isInfoPageDynamicThemeEnabled(): boolean {
+    return mainStorage.getBool(SettingsKeys.INFO_PAGE_DYNAMIC_THEME, true);
+  }
+
+  setInfoPageDynamicThemeEnabled(enabled: boolean): void {
+    mainStorage.setBool(SettingsKeys.INFO_PAGE_DYNAMIC_THEME, enabled);
+  }
+
+  /** Continue Watching row on Home. Playback positions are saved either way. */
   showContinueWatching(): boolean {
     return mainStorage.getBool(SettingsKeys.SHOW_CONTINUE_WATCHING, true);
   }
 
   setShowContinueWatching(show: boolean): void {
     mainStorage.setBool(SettingsKeys.SHOW_CONTINUE_WATCHING, show);
+  }
+
+  areDevtoolsShortcutsEnabled(): boolean {
+    return mainStorage.getBool(SettingsKeys.DEVTOOLS_SHORTCUTS_ENABLED, false);
+  }
+
+  setDevtoolsShortcutsEnabled(enabled: boolean): void {
+    mainStorage.setBool(SettingsKeys.DEVTOOLS_SHORTCUTS_ENABLED, enabled);
+  }
+
+  getTmdbApiKey(): string {
+    return (mainStorage.getString(SettingsKeys.TMDB_API_KEY) || "").trim();
+  }
+
+  setTmdbApiKey(apiKey: string): void {
+    mainStorage.setString(SettingsKeys.TMDB_API_KEY, apiKey.trim());
+    mainStorage.setNumber(
+      SettingsKeys.TMDB_API_KEY_REVISION,
+      this.getTmdbApiKeyRevision() + 1,
+    );
+  }
+
+  getDefaultVlcPath(): string {
+    const userAgent = navigator.userAgent.toLowerCase();
+    if (userAgent.includes("windows")) {
+      return "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe";
+    }
+    if (userAgent.includes("mac")) {
+      return "/Applications/VLC.app/Contents/MacOS/VLC";
+    }
+    return "/usr/bin/vlc";
+  }
+
+  getVlcPath(): string {
+    return mainStorage.getString(SettingsKeys.VLC_PATH) || this.getDefaultVlcPath();
+  }
+
+  isVlcEnabled(): boolean {
+    if (!isTauriRuntime()) return false;
+    return mainStorage.getBool(SettingsKeys.VLC_ENABLED, false);
+  }
+
+
+  isExternalPlayerEnabled(): boolean {
+    if (!isTauriRuntime()) return false;
+    return mainStorage.getBool(SettingsKeys.EXTERNAL_PLAYER_ENABLED, false);
+  }
+
+  setExternalPlayerEnabled(enabled: boolean): void {
+    mainStorage.setBool(SettingsKeys.EXTERNAL_PLAYER_ENABLED, enabled);
+  }
+
+  setVlcEnabled(enabled: boolean): void {
+    mainStorage.setBool(SettingsKeys.VLC_ENABLED, enabled);
+  }
+
+  setVlcPath(path: string): void {
+    mainStorage.setString(SettingsKeys.VLC_PATH, path.trim());
+  }
+
+  resetVlcPath(): void {
+    mainStorage.delete(SettingsKeys.VLC_PATH);
+  }
+
+  getTmdbApiKeyRevision(): number {
+    return mainStorage.getNumber(SettingsKeys.TMDB_API_KEY_REVISION) || 0;
   }
 
   isHapticFeedbackEnabled(): boolean {
@@ -331,12 +262,20 @@ export class SettingsStorage {
     return mainStorage.getBool(SettingsKeys.AUTO_CHECK_UPDATE, true);
   }
 
+  isProviderAutoUpdateEnabled(): boolean {
+    return mainStorage.getBool(SettingsKeys.AUTO_UPDATE_PROVIDERS, true);
+  }
+
+  setProviderAutoUpdateEnabled(enabled: boolean): void {
+    mainStorage.setBool(SettingsKeys.AUTO_UPDATE_PROVIDERS, enabled);
+  }
+
   setAutoCheckUpdateEnabled(enabled: boolean): void {
     mainStorage.setBool(SettingsKeys.AUTO_CHECK_UPDATE, enabled);
   }
 
   isAutoDownloadEnabled(): boolean {
-    return mainStorage.getBool(SettingsKeys.AUTO_DOWNLOAD, false);
+    return mainStorage.getBool(SettingsKeys.AUTO_DOWNLOAD, true);
   }
 
   setAutoDownloadEnabled(enabled: boolean): void {
@@ -353,7 +292,9 @@ export class SettingsStorage {
   }
 
   showHamburgerMenu(): boolean {
-    return mainStorage.getBool(SettingsKeys.SHOW_HAMBURGER_MENU, true);
+    return mainStorage.getBool(SettingsKeys.SHOW_HAMBURGER_MENU) === null
+      ? true
+      : mainStorage.getBool(SettingsKeys.SHOW_HAMBURGER_MENU);
   }
 
   setShowHamburgerMenu(show: boolean): void {
@@ -361,7 +302,7 @@ export class SettingsStorage {
   }
 
   hideSeekButtons(): boolean {
-    return mainStorage.getBool(SettingsKeys.HIDE_SEEK_BUTTONS, false);
+    return mainStorage.getBool(SettingsKeys.HIDE_SEEK_BUTTONS);
   }
 
   setHideSeekButtons(hide: boolean): void {
@@ -376,59 +317,8 @@ export class SettingsStorage {
     mainStorage.setBool(SettingsKeys.SHOW_PLAYER_EPISODE_SIDEBAR, show);
   }
 
-  isAutoPlayNextEpisodeEnabled(): boolean {
-    return mainStorage.getBool(SettingsKeys.AUTO_PLAY_NEXT_EPISODE, true);
-  }
-
-  setAutoPlayNextEpisode(enabled: boolean): void {
-    mainStorage.setBool(SettingsKeys.AUTO_PLAY_NEXT_EPISODE, enabled);
-  }
-
-  isAmbientVideoEnabled(): boolean {
-    return mainStorage.getBool(SettingsKeys.AMBIENT_VIDEO, false);
-  }
-
-  setAmbientVideoEnabled(enabled: boolean): void {
-    mainStorage.setBool(SettingsKeys.AMBIENT_VIDEO, enabled);
-  }
-
-  getAmbientIntensity(): number {
-    const value = mainStorage.getNumber(SettingsKeys.AMBIENT_INTENSITY);
-    return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0.35;
-  }
-
-  setAmbientIntensity(value: number): void {
-    if (Number.isFinite(value)) mainStorage.setNumber(SettingsKeys.AMBIENT_INTENSITY, Math.max(0, Math.min(1, value)));
-  }
-
-  getAmbientSpread(): number {
-    const value = mainStorage.getNumber(SettingsKeys.AMBIENT_SPREAD);
-    return typeof value === 'number' && Number.isFinite(value) ? Math.max(0.1, Math.min(3, value)) : 1;
-  }
-
-  setAmbientSpread(value: number): void {
-    if (Number.isFinite(value)) mainStorage.setNumber(SettingsKeys.AMBIENT_SPREAD, Math.max(0.1, Math.min(3, value)));
-  }
-
-  getAmbientResponseMs(): number {
-    const value = mainStorage.getNumber(SettingsKeys.AMBIENT_RESPONSE);
-    return typeof value === 'number' && Number.isFinite(value) ? Math.round(Math.max(16, Math.min(1000, value))) : 220;
-  }
-
-  setAmbientResponseMs(value: number): void {
-    if (Number.isFinite(value)) mainStorage.setNumber(SettingsKeys.AMBIENT_RESPONSE, Math.round(Math.max(16, Math.min(1000, value))));
-  }
-
-  showSleepTimer(): boolean {
-    return mainStorage.getBool(SettingsKeys.SHOW_SLEEP_TIMER, true);
-  }
-
-  setShowSleepTimer(show: boolean): void {
-    mainStorage.setBool(SettingsKeys.SHOW_SLEEP_TIMER, show);
-  }
-
   isEnable2xGestureEnabled(): boolean {
-    return mainStorage.getBool(SettingsKeys.ENABLE_2X_GESTURE, false);
+    return mainStorage.getBool(SettingsKeys.ENABLE_2X_GESTURE);
   }
 
   setEnable2xGesture(enabled: boolean): void {
@@ -436,30 +326,13 @@ export class SettingsStorage {
   }
 
   isSwipeGestureEnabled(): boolean {
-    return mainStorage.getBool(SettingsKeys.ENABLE_SWIPE_GESTURE, true);
+    return mainStorage.getBool(SettingsKeys.ENABLE_SWIPE_GESTURE, true) === null
+      ? true
+      : mainStorage.getBool(SettingsKeys.ENABLE_SWIPE_GESTURE, true);
   }
 
   setSwipeGestureEnabled(enabled: boolean): void {
     mainStorage.setBool(SettingsKeys.ENABLE_SWIPE_GESTURE, enabled);
-  }
-
-  isVolumeBoostEnabled(): boolean {
-    return mainStorage.getBool(SettingsKeys.ENABLE_VOLUME_BOOST, true);
-  }
-
-  setVolumeBoostEnabled(enabled: boolean): void {
-    mainStorage.setBool(SettingsKeys.ENABLE_VOLUME_BOOST, enabled);
-  }
-
-  getSeekInterval(): number {
-    const value = mainStorage.getNumber(SettingsKeys.SEEK_INTERVAL);
-    return isValidSeekInterval(value) ? value : DEFAULT_SEEK_INTERVAL;
-  }
-
-  setSeekInterval(seconds: number): void {
-    if (isValidSeekInterval(seconds)) {
-      mainStorage.setNumber(SettingsKeys.SEEK_INTERVAL, seconds);
-    }
   }
 
   // Quality settings
@@ -471,150 +344,23 @@ export class SettingsStorage {
     mainStorage.setArray(SettingsKeys.EXCLUDED_QUALITIES, qualities);
   }
 
-  /** Installed provider keys in the user's order (see providerOrderKey). */
-  getProviderOrder(): string[] {
-    return mainStorage.getArray<string>(SettingsKeys.PROVIDER_ORDER) || [];
-  }
-
-  setProviderOrder(keys: string[]): void {
-    mainStorage.setArray(SettingsKeys.PROVIDER_ORDER, keys);
-  }
-
-  getDownloadLocationConfig(): DownloadLocationConfig | null {
-    return parseDownloadLocation(
-      mainStorage.getString(SettingsKeys.DOWNLOAD_LOCATION),
-    );
-  }
-
   getDownloadLocation(): string {
-    return getDownloadLocationDisplayValue(this.getDownloadLocationConfig());
+    return mainStorage.getString(SettingsKeys.DOWNLOAD_LOCATION) || "vega";
   }
 
-  setDownloadLocation(location: DownloadLocationConfig): void {
-    mainStorage.setString(
-      SettingsKeys.DOWNLOAD_LOCATION,
-      serializeDownloadLocation(location),
-    );
+  setDownloadLocation(location: string): void {
+    mainStorage.setString(SettingsKeys.DOWNLOAD_LOCATION, location);
   }
 
   resetDownloadLocation(): void {
-    mainStorage.delete(SettingsKeys.DOWNLOAD_LOCATION);
-  }
-
-  getForwardBufferMB(): number {
-    return clampBufferMB(
-      mainStorage.getNumber(SettingsKeys.FORWARD_BUFFER_MB),
-      BUFFER_LIMITS.forwardMin,
-      BUFFER_LIMITS.forwardMax,
-      DEFAULT_FORWARD_BUFFER_MB,
-    );
-  }
-
-  setForwardBufferMB(mb: number): void {
-    mainStorage.setNumber(
-      SettingsKeys.FORWARD_BUFFER_MB,
-      clampBufferMB(
-        mb,
-        BUFFER_LIMITS.forwardMin,
-        BUFFER_LIMITS.forwardMax,
-        DEFAULT_FORWARD_BUFFER_MB,
-      ),
-    );
-  }
-
-  getBackBufferMB(): number {
-    return clampBufferMB(
-      mainStorage.getNumber(SettingsKeys.BACK_BUFFER_MB),
-      0,
-      BUFFER_LIMITS.backMax,
-      DEFAULT_BACK_BUFFER_MB,
-    );
-  }
-
-  setBackBufferMB(mb: number): void {
-    mainStorage.setNumber(
-      SettingsKeys.BACK_BUFFER_MB,
-      clampBufferMB(mb, 0, BUFFER_LIMITS.backMax, DEFAULT_BACK_BUFFER_MB),
-    );
-  }
-
-  getPlaybackSpeed(): number {
-    const value = mainStorage.getNumber(SettingsKeys.PLAYBACK_SPEED);
-    return isAllowedPlaybackSpeed(value) ? value : DEFAULT_PLAYBACK_SPEED;
-  }
-
-  getPlayerControlStyle(): PlayerControlStyle {
-    try {
-      return normalizePlayerControlStyle(JSON.parse(mainStorage.getString(SettingsKeys.PLAYER_CONTROL_STYLE) || 'null'));
-    } catch {
-      return normalizePlayerControlStyle(null);
-    }
-  }
-
-  setPlayerControlStyle(style: PlayerControlStyle): void {
-    mainStorage.setString(SettingsKeys.PLAYER_CONTROL_STYLE, JSON.stringify(normalizePlayerControlStyle(style)));
-  }
-
-  getPlayerControlLayout(): PlayerControlLayout {
-    try {
-      return normalizePlayerControlLayout(JSON.parse(mainStorage.getString(SettingsKeys.PLAYER_CONTROL_LAYOUT) || 'null'));
-    } catch {
-      return normalizePlayerControlLayout(null);
-    }
-  }
-
-  getHiddenPlayerControls(): PlayerControlId[] {
-    const saved = mainStorage.getArray<string>(SettingsKeys.HIDDEN_PLAYER_CONTROLS) || [];
-    const hidden = new Set<PlayerControlId>((Array.isArray(saved) ? saved : []).filter(id =>
-      PLAYER_CONTROL_IDS.includes(id as PlayerControlId) && id !== 'sleep' && id !== 'episodes',
-    ) as PlayerControlId[]);
-    // Preserve the legacy visibility keys used by existing backups and Arrange.
-    if (!this.showSleepTimer()) hidden.add('sleep');
-    if (!this.showPlayerEpisodeSidebar()) hidden.add('episodes');
-    return [...hidden];
-  }
-
-  setHiddenPlayerControls(hidden: PlayerControlId[]): void {
-    const ids = new Set(hidden.filter(id => PLAYER_CONTROL_IDS.includes(id)));
-    this.setShowSleepTimer(!ids.has('sleep'));
-    this.setShowPlayerEpisodeSidebar(!ids.has('episodes'));
-    mainStorage.setArray(SettingsKeys.HIDDEN_PLAYER_CONTROLS, [...ids].filter(id => id !== 'sleep' && id !== 'episodes'));
-  }
-
-  setPlayerControlLayout(layout: PlayerControlLayout): void {
-    mainStorage.setString(SettingsKeys.PLAYER_CONTROL_LAYOUT, JSON.stringify(normalizePlayerControlLayout(layout)));
-  }
-
-  setPlaybackSpeed(speed: number): void {
-    if (isAllowedPlaybackSpeed(speed)) {
-      mainStorage.setNumber(SettingsKeys.PLAYBACK_SPEED, speed);
-    }
-  }
-
-  getDefaultResizeMode(): PlayerResizeMode {
-    const value = mainStorage.getString(SettingsKeys.DEFAULT_RESIZE_MODE);
-    return isPlayerResizeMode(value) ? value : DEFAULT_RESIZE_MODE;
-  }
-
-  setDefaultResizeMode(mode: PlayerResizeMode): void {
-    if (isPlayerResizeMode(mode)) {
-      mainStorage.setString(SettingsKeys.DEFAULT_RESIZE_MODE, mode);
-    }
+    mainStorage.setString(SettingsKeys.DOWNLOAD_LOCATION, "vega");
   }
 
   getDownloadConcurrency(): number {
     const value = mainStorage.getNumber(SettingsKeys.DOWNLOAD_CONCURRENCY);
-    return typeof value === 'number' && Number.isFinite(value)
+    return typeof value === "number" && Number.isFinite(value)
       ? Math.min(Math.max(Math.round(value), 1), 5)
       : 2;
-  }
-
-  isAutoDownloadServerFallbackEnabled(): boolean {
-    return mainStorage.getBool(SettingsKeys.AUTO_DOWNLOAD_SERVER_FALLBACK, true);
-  }
-
-  setAutoDownloadServerFallbackEnabled(enabled: boolean): void {
-    mainStorage.setBool(SettingsKeys.AUTO_DOWNLOAD_SERVER_FALLBACK, enabled);
   }
 
   setDownloadConcurrency(value: number): void {
@@ -626,7 +372,9 @@ export class SettingsStorage {
 
   getDownloadConnections(): number {
     const value = mainStorage.getNumber(SettingsKeys.DOWNLOAD_CONNECTIONS);
-    return isValidConnectionCount(value) ? value : DEFAULT_DOWNLOAD_CONNECTIONS;
+    return isValidConnectionCount(value)
+      ? value
+      : DEFAULT_DOWNLOAD_CONNECTIONS;
   }
 
   setDownloadConnections(value: number): void {
@@ -635,117 +383,116 @@ export class SettingsStorage {
     }
   }
 
-  getParallelStreaming(): boolean {
-    return mainStorage.getBool(SettingsKeys.PARALLEL_STREAMING, false);
-  }
-
-  setParallelStreaming(enabled: boolean): void {
-    mainStorage.setBool(SettingsKeys.PARALLEL_STREAMING, enabled);
-  }
-
   // Subtitle settings
   getSubtitleFontSize(): number {
-    return mainStorage.getNumber(SettingsKeys.SUBTITLE_FONT_SIZE) ?? 16;
+    return mainStorage.getNumber(SettingsKeys.SUBTITLE_FONT_SIZE) || 16;
   }
 
   setSubtitleFontSize(size: number): void {
     mainStorage.setNumber(SettingsKeys.SUBTITLE_FONT_SIZE, size);
-  }
-
-  getSubtitleOpacity(): number {
-    const opacityStr = mainStorage.getString(SettingsKeys.SUBTITLE_OPACITY);
-    return opacityStr !== undefined && opacityStr !== ''
-      ? parseFloat(opacityStr)
-      : 1;
-  }
-
-  setSubtitleOpacity(opacity: number): void {
-    mainStorage.setString(SettingsKeys.SUBTITLE_OPACITY, opacity.toString());
-  }
-
-  getSubtitleTextOpacity(): number {
-    const value = mainStorage.getNumber(SettingsKeys.SUBTITLE_TEXT_OPACITY);
-    return typeof value === 'number' && Number.isFinite(value)
-      ? Math.min(Math.max(value, 0.2), 1)
-      : 1;
-  }
-
-  setSubtitleTextOpacity(opacity: number): void {
-    mainStorage.setNumber(
-      SettingsKeys.SUBTITLE_TEXT_OPACITY,
-      Math.min(Math.max(opacity, 0.2), 1),
-    );
-  }
-
-  getSubtitleBottomPadding(): number {
-    return mainStorage.getNumber(SettingsKeys.SUBTITLE_BOTTOM_PADDING) ?? 10;
-  }
-
-  setSubtitleBottomPadding(padding: number): void {
-    mainStorage.setNumber(SettingsKeys.SUBTITLE_BOTTOM_PADDING, padding);
-  }
-
-  getSubtitleTextColor(): string {
-    return mainStorage.getString(SettingsKeys.SUBTITLE_TEXT_COLOR) || '#FFFFFF';
-  }
-
-  setSubtitleTextColor(color: string): void {
-    mainStorage.setString(SettingsKeys.SUBTITLE_TEXT_COLOR, color);
+    this.notifySubtitleSettingsChanged();
   }
 
   getSubtitleFontFamily(): string {
     return (
-      mainStorage.getString(SettingsKeys.SUBTITLE_FONT_FAMILY) || 'default'
+      mainStorage.getString(SettingsKeys.SUBTITLE_FONT_FAMILY) || "sans-serif"
     );
   }
 
-  setSubtitleFontFamily(font: string): void {
-    mainStorage.setString(SettingsKeys.SUBTITLE_FONT_FAMILY, font);
+  setSubtitleFontFamily(family: string): void {
+    mainStorage.setString(SettingsKeys.SUBTITLE_FONT_FAMILY, family);
+    this.notifySubtitleSettingsChanged();
   }
 
-  getSubtitleEdgeType():
-    | 'outline'
-    | 'dropShadow'
-    | 'raised'
-    | 'depressed'
-    | 'none' {
-    const val = mainStorage.getString(SettingsKeys.SUBTITLE_EDGE_TYPE);
-    if (
-      val === 'dropShadow' ||
-      val === 'raised' ||
-      val === 'depressed' ||
-      val === 'none'
-    ) {
-      return val;
+  getSubtitleFontWeight(): number {
+    return mainStorage.getNumber(SettingsKeys.SUBTITLE_FONT_WEIGHT) || 400;
+  }
+
+  setSubtitleFontWeight(weight: number): void {
+    mainStorage.setNumber(SettingsKeys.SUBTITLE_FONT_WEIGHT, weight);
+    this.notifySubtitleSettingsChanged();
+  }
+
+  getSubtitleOutlineSize(): number {
+    return mainStorage.getNumber(SettingsKeys.SUBTITLE_OUTLINE_SIZE) || 2;
+  }
+
+  setSubtitleOutlineSize(size: number): void {
+    mainStorage.setNumber(SettingsKeys.SUBTITLE_OUTLINE_SIZE, size);
+    this.notifySubtitleSettingsChanged();
+  }
+
+  getSubtitleBottomPadding(): number {
+    return mainStorage.getNumber(SettingsKeys.SUBTITLE_BOTTOM_PADDING) || 10;
+  }
+
+  setSubtitleBottomPadding(padding: number): void {
+    mainStorage.setNumber(SettingsKeys.SUBTITLE_BOTTOM_PADDING, padding);
+    this.notifySubtitleSettingsChanged();
+  }
+
+  getSubtitleTextColor(): string {
+    return (
+      mainStorage.getString(SettingsKeys.SUBTITLE_TEXT_COLOR) || "#FFFFFF"
+    );
+  }
+
+  setSubtitleTextColor(color: string): void {
+    mainStorage.setString(SettingsKeys.SUBTITLE_TEXT_COLOR, color);
+    this.notifySubtitleSettingsChanged();
+  }
+
+  getSubtitleOutlineColor(): string {
+    return (
+      mainStorage.getString(SettingsKeys.SUBTITLE_OUTLINE_COLOR) || "#000000"
+    );
+  }
+
+  setSubtitleOutlineColor(color: string): void {
+    mainStorage.setString(SettingsKeys.SUBTITLE_OUTLINE_COLOR, color);
+    this.notifySubtitleSettingsChanged();
+  }
+
+  getSubtitleShadowColor(): string {
+    return (
+      mainStorage.getString(SettingsKeys.SUBTITLE_SHADOW_COLOR) || "#000000"
+    );
+  }
+
+  setSubtitleShadowColor(color: string): void {
+    mainStorage.setString(SettingsKeys.SUBTITLE_SHADOW_COLOR, color);
+    this.notifySubtitleSettingsChanged();
+  }
+
+  getSubtitleShadowSize(): number {
+    return mainStorage.getNumber(SettingsKeys.SUBTITLE_SHADOW_SIZE) ?? 2;
+  }
+
+  setSubtitleShadowSize(size: number): void {
+    mainStorage.setNumber(SettingsKeys.SUBTITLE_SHADOW_SIZE, size);
+    this.notifySubtitleSettingsChanged();
+  }
+
+  getSubtitleShadowStyle(): string {
+    return (
+      mainStorage.getString(SettingsKeys.SUBTITLE_SHADOW_STYLE) || "drop"
+    );
+  }
+
+  setSubtitleShadowStyle(style: string): void {
+    mainStorage.setString(SettingsKeys.SUBTITLE_SHADOW_STYLE, style);
+    this.notifySubtitleSettingsChanged();
+  }
+
+  notifySubtitleSettingsChanged(): void {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("vega_subtitle_settings_changed"));
     }
-    return 'outline';
-  }
-
-  setSubtitleEdgeType(
-    edgeType: 'outline' | 'dropShadow' | 'raised' | 'depressed' | 'none',
-  ): void {
-    mainStorage.setString(SettingsKeys.SUBTITLE_EDGE_TYPE, edgeType);
-  }
-
-  getSubtitleEdgeColor(): string {
-    return mainStorage.getString(SettingsKeys.SUBTITLE_EDGE_COLOR) || '#000000';
-  }
-
-  setSubtitleEdgeColor(color: string): void {
-    mainStorage.setString(SettingsKeys.SUBTITLE_EDGE_COLOR, color);
-  }
-
-  getSubtitleOutlineWidth(): number {
-    return mainStorage.getNumber(SettingsKeys.SUBTITLE_OUTLINE_WIDTH) ?? 2;
-  }
-
-  setSubtitleOutlineWidth(width: number): void {
-    mainStorage.setNumber(SettingsKeys.SUBTITLE_OUTLINE_WIDTH, width);
   }
 
   getListViewType(): number {
     return parseInt(
-      mainStorage.getString(SettingsKeys.LIST_VIEW_TYPE) || '1',
+      mainStorage.getString(SettingsKeys.LIST_VIEW_TYPE) || "1",
       10,
     );
   }
@@ -756,32 +503,49 @@ export class SettingsStorage {
 
   // Telemetry / Privacy
   isTelemetryOptIn(): boolean {
-    return mainStorage.getBool(SettingsKeys.TELEMETRY_OPT_IN, true);
+    const val = mainStorage.getBool(SettingsKeys.TELEMETRY_OPT_IN);
+    // Default to true (opted in) unless explicitly disabled
+    return val === null ? true : (val as boolean);
   }
 
   setTelemetryOptIn(enabled: boolean): void {
     mainStorage.setBool(SettingsKeys.TELEMETRY_OPT_IN, enabled);
   }
 
-  getTmdbApiKey(): string {
-    return mainStorage.getString(SettingsKeys.TMDB_API_KEY)?.trim() || '';
+  // Advanced Settings
+  // Hardware decoding for the mpv player engine.
+  isHardwareAccelerationEnabled(): boolean {
+    return mainStorage.getBool(SettingsKeys.HARDWARE_ACCELERATION, true);
   }
 
-  setTmdbApiKey(apiKey: string): void {
-    const normalizedKey = apiKey.trim();
-    if (normalizedKey) {
-      mainStorage.setString(SettingsKeys.TMDB_API_KEY, normalizedKey);
-    } else {
-      mainStorage.delete(SettingsKeys.TMDB_API_KEY);
-    }
-    mainStorage.setNumber(
-      SettingsKeys.TMDB_API_KEY_REVISION,
-      this.getTmdbApiKeyRevision() + 1,
-    );
+  setHardwareAccelerationEnabled(enabled: boolean): void {
+    mainStorage.setBool(SettingsKeys.HARDWARE_ACCELERATION, enabled);
   }
 
-  getTmdbApiKeyRevision(): number {
-    return mainStorage.getNumber(SettingsKeys.TMDB_API_KEY_REVISION) || 0;
+  /** True where the mpv player engine is available (Windows desktop). */
+  isMpvEngineSupported(): boolean {
+    if (!isTauriRuntime()) return false;
+    const ua = navigator.userAgent.toLowerCase();
+    return ua.includes("windows") && !ua.includes("android");
+  }
+
+  /**
+   * "builtin": HTML5 video + FFmpeg remux/transcode (all platforms).
+   * "mpv": libmpv rendered under the transparent webview (Windows only).
+   */
+  getPlayerEngine(): PlayerEngineKind {
+    if(import.meta.env.VITE_LEGACY_WEBOS)return 'libmedia';
+    if (!isTauriRuntime()) return "libmedia";
+    // Android uses the shared in-app libmedia player by default. The explicit
+    // external-player preference is handled separately by the playback route.
+    if (navigator.userAgent.toLowerCase().includes("android")) return "libmedia";
+    const saved = mainStorage.getString(SettingsKeys.PLAYER_ENGINE);
+    if (saved === "libmedia") return "libmedia";
+    return saved === "mpv" && this.isMpvEngineSupported() ? "mpv" : "builtin";
+  }
+
+  setPlayerEngine(engine: PlayerEngineKind): void {
+    mainStorage.setString(SettingsKeys.PLAYER_ENGINE, engine);
   }
 
   // Generic get/set methods for settings not covered by specific methods
@@ -792,32 +556,60 @@ export class SettingsStorage {
   setBool(key: string, value: boolean): void {
     mainStorage.setBool(key, value);
   }
-  // DNS over HTTPS
+
+  // DNS over HTTPS (DoH) settings
   isDohEnabled(): boolean {
-    return mainStorage.getBool(SettingsKeys.DOH_ENABLED, true);
+    // Default to true as in mobile app
+    return mainStorage.getBool("dohEnabled", true);
   }
 
   setDohEnabled(enabled: boolean): void {
-    mainStorage.setBool(SettingsKeys.DOH_ENABLED, enabled);
+    mainStorage.setBool("dohEnabled", enabled);
+    this.syncStreamDoh();
   }
 
   getDohProvider(): string {
-    return mainStorage.getString(SettingsKeys.DOH_PROVIDER) || 'cloudflare';
+    return mainStorage.getString("dohProvider") || "cloudflare";
   }
 
   setDohProvider(provider: string): void {
-    mainStorage.setString(SettingsKeys.DOH_PROVIDER, provider);
+    mainStorage.setString("dohProvider", provider);
+    this.syncStreamDoh();
   }
 
   getDohCustomUrl(): string {
-    return mainStorage.getString(SettingsKeys.DOH_CUSTOM_URL) || '';
+    return mainStorage.getString("dohCustomUrl") || "";
   }
 
   setDohCustomUrl(url: string): void {
-    mainStorage.setString(SettingsKeys.DOH_CUSTOM_URL, url);
+    mainStorage.setString("dohCustomUrl", url);
+    this.syncStreamDoh();
   }
 
-  // Cloudflare WARP
+  syncStreamDoh(): void {
+    if (!isTauriRuntime()) return;
+    try {
+      invoke("set_stream_doh", {
+        provider: this.getDohProvider(),
+        customUrl: this.getDohCustomUrl() || null,
+        enabled: this.isDohEnabled(),
+      }).catch((err) => console.warn("[SettingsStorage] Failed to sync stream DoH:", err));
+    } catch (e) {
+      console.warn("[SettingsStorage] Could not invoke set_stream_doh:", e);
+    }
+  }
+
+  // Player Zoom level
+  getPlayerZoom(): number {
+    const val = mainStorage.getNumber(SettingsKeys.PLAYER_ZOOM);
+    return val && val >= 50 && val <= 300 ? val : 100;
+  }
+
+  setPlayerZoom(zoom: number): void {
+    mainStorage.setNumber(SettingsKeys.PLAYER_ZOOM, zoom);
+  }
+
+  // Anti-DPI & Proxy settings
   isWarpEnabled(): boolean {
     return mainStorage.getBool(SettingsKeys.WARP_ENABLED, false);
   }
@@ -826,9 +618,8 @@ export class SettingsStorage {
     mainStorage.setBool(SettingsKeys.WARP_ENABLED, enabled);
   }
 
-  // ByeDPI Anti-DPI
   isByeDpiEnabled(): boolean {
-    return mainStorage.getBool(SettingsKeys.BYEDPI_ENABLED, true);
+    return mainStorage.getBool(SettingsKeys.BYEDPI_ENABLED, false);
   }
 
   setByeDpiEnabled(enabled: boolean): void {
@@ -836,20 +627,14 @@ export class SettingsStorage {
   }
 
   getByeDpiCmdArgs(): string {
-    return mainStorage.getString(SettingsKeys.BYEDPI_CMD_ARGS) || '';
+    return (
+      mainStorage.getString(SettingsKeys.BYEDPI_CMD_ARGS) ||
+      "--split 1 --disorder 1 --auto=torst"
+    );
   }
 
   setByeDpiCmdArgs(args: string): void {
     mainStorage.setString(SettingsKeys.BYEDPI_CMD_ARGS, args);
-  }
-
-  // Webview
-  isSkipInAppWebview(): boolean {
-    return mainStorage.getBool(SettingsKeys.SKIP_IN_APP_WEBVIEW, false);
-  }
-
-  setSkipInAppWebview(skip: boolean): void {
-    mainStorage.setBool(SettingsKeys.SKIP_IN_APP_WEBVIEW, skip);
   }
 }
 

@@ -1,0 +1,425 @@
+name: "Release"
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    env:
+      VITE_TMDB_API_KEY: ${{ secrets.VITE_TMDB_API_KEY || secrets.TMDB_API_KEY }}
+      VITE_PROXY_API_URL: ${{ secrets.VITE_PROXY_API_URL || secrets.PROXY_API_URL }}
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [macos-latest, ubuntu-22.04, windows-latest]
+        include:
+          - platform: windows-11-arm
+
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies (ubuntu only)
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf binutils
+          # Bundled into the AppImage (bundleMediaFramework) so video plays
+          # on systems without these GStreamer plugins.
+          sudo apt-get install -y gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install frontend dependencies
+        run: npm install
+
+      - name: Bundle native FFmpeg sidecars
+        run: node scripts/setup-ffmpeg.mjs
+
+      # mpv player engine (Windows only). postinstall already ran the script;
+      # run it again so a failed download fails here, not in the bundler.
+      - name: Bundle libmpv (Windows only)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          node scripts/setup-libmpv.mjs
+          ls -la src-tauri/lib/libmpv-2.dll src-tauri/lib/libmpv-wrapper.dll src-tauri/resources/windows/vc_redist.exe
+
+      - name: Verify Windows binary architectures
+        if: runner.os == 'Windows'
+        run: node scripts/verify-windows-binaries.mjs
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || matrix.platform == 'windows-11-arm' && 'aarch64-pc-windows-msvc' || '' }}
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Build Tauri app
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_KEY_PASSWORD }}
+        with:
+          tagName: app-v__VERSION__
+          releaseName: "Vega v__VERSION__"
+          releaseBody: "Automated release of Vega."
+          releaseDraft: true
+          includeUpdaterJson: true
+          args: ${{ matrix.platform == 'macos-latest' && '--target universal-apple-darwin' || matrix.platform == 'windows-11-arm' && '--target aarch64-pc-windows-msvc --bundles nsis' || matrix.platform == 'windows-latest' && '--bundles nsis' || '' }}
+
+      - name: Build MSIX (Windows only)
+        if: runner.os == 'Windows'
+        run: npm run ${{ matrix.platform == 'windows-11-arm' && 'build:msix:arm64' || 'build:msix' }}
+
+      - name: Stage MSIX for Store bundle
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-msix-${{ runner.arch }}
+          path: src-tauri/target/msix/*.msix
+          if-no-files-found: error
+
+      - name: Get version
+        id: version
+        if: runner.os == 'Windows'
+        run: echo "app_version=$(node -p "require('./package.json').version")" >> $GITHUB_OUTPUT
+        shell: bash
+
+      - name: Upload Windows EXE installers to Release
+        if: runner.os == 'Windows'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          shopt -s nullglob
+          installers=(
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/aarch64-pc-windows-msvc/release/bundle/nsis/*.exe
+          )
+          if [ ${#installers[@]} -eq 0 ]; then
+            echo "No Windows installers found"
+            exit 1
+          fi
+          gh release upload "app-v${{ steps.version.outputs.app_version }}" "${installers[@]}" --clobber
+
+  release-windows-store:
+    name: Combine Windows Store packages
+    needs: release
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Windows MSIX packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: windows-msix-*
+          path: store-packages
+
+      - name: Test multi-architecture bundling
+        shell: pwsh
+        run: ./scripts/tests/windows-msix-bundle.test.ps1
+
+      - name: Build combined Store bundle
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          ./scripts/bundle-windows-msix.ps1 -InputDirectory store-packages -OutputPath "store-bundle/Vega_${version}_x64_arm64.msixbundle"
+
+      - name: Upload combined bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-store-bundle
+          path: store-bundle/*.msixbundle
+          if-no-files-found: error
+
+      - name: Upload combined bundle to Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          gh release upload "app-v$version" "store-bundle/Vega_${version}_x64_arm64.msixbundle" --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to upload the Windows Store bundle.' }
+
+  release-samsung-tizen:
+    name: Samsung Tizen
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      VITE_TMDB_API_KEY: ${{ secrets.VITE_TMDB_API_KEY || secrets.TMDB_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build:tizen
+      - name: Package widget
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          cd dist-tv/tizen/app
+          zip -qr "../Vega_${VERSION}_tizen.wgt" .
+      - name: Publish widget
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="app-v${VERSION}"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "Vega v${VERSION}" --notes "Automated release of Vega." --draft || gh release view "$TAG"
+          fi
+          gh release upload "$TAG" "dist-tv/tizen/Vega_${VERSION}_tizen.wgt" --clobber
+
+  release-lg-webos:
+    name: LG webOS
+    permissions:
+      contents: write
+    runs-on: ubuntu-22.04
+    env:
+      VITE_TMDB_API_KEY: ${{ secrets.VITE_TMDB_API_KEY || secrets.TMDB_API_KEY }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install frontend dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Install webOS packaging tools
+        run: npm install --global @webos-tools/cli@3.2.6
+
+      - name: Build LG webOS package
+        run: npm run package:webos
+
+      - name: Upload IPK to Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/upload-tv-release.sh webos
+
+  release-amazon-vega:
+    name: Amazon Vega OS
+    permissions:
+      contents: write
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    env:
+      VITE_TMDB_API_KEY: ${{ secrets.VITE_TMDB_API_KEY || secrets.TMDB_API_KEY }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-unknown-linux-gnueabihf,aarch64-unknown-linux-gnu,x86_64-unknown-linux-gnu
+
+      - name: Set up Amazon Vega SDK
+        uses: ./.github/actions/setup-amazon-vega
+        timeout-minutes: 25
+
+      - name: Install frontend dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Build Amazon Vega OS package
+        run: npm run package:amazon-vega
+
+      - name: Upload Amazon build diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: amazon-build-diagnostics
+          path: |
+            dist-tv/amazon-vega/app/package.json
+            dist-tv/amazon-vega/app/manifest.toml
+            dist-tv/amazon-vega/VegaTransport/package.json
+            dist-tv/amazon-vega/VegaTransport/kepler/turbo-modules/**
+          if-no-files-found: ignore
+
+      - name: Upload VPKG to Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/upload-tv-release.sh amazon-vega
+
+  release-android:
+    permissions:
+      contents: write
+    env:
+      VITE_TMDB_API_KEY: ${{ secrets.VITE_TMDB_API_KEY || secrets.TMDB_API_KEY }}
+      VITE_PROXY_API_URL: ${{ secrets.VITE_PROXY_API_URL || secrets.PROXY_API_URL }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: "zulu"
+          java-version: "17"
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install frontend dependencies
+        run: npm install
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Setup Android NDK
+        uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: r26b
+
+      - name: Configure Android NDK toolchain
+        env:
+          NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          TOOLCHAIN="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
+          BIN="$TOOLCHAIN/bin"
+
+          # Add NDK toolchain to PATH
+          echo "$BIN" >> $GITHUB_PATH
+
+          # Create target-prefixed symlinks just in case
+          for target in aarch64-linux-android armv7a-linux-androideabi i686-linux-android x86_64-linux-android; do
+            ln -sf "$BIN/llvm-ranlib" "$BIN/${target}-ranlib"
+            ln -sf "$BIN/llvm-ar" "$BIN/${target}-ar"
+            ln -sf "$BIN/llvm-strip" "$BIN/${target}-strip"
+          done
+
+          # Set CC, AR, and RANLIB for each Android target (using underscores for cc-rs)
+          echo "CC_aarch64_linux_android=${BIN}/aarch64-linux-android21-clang" >> $GITHUB_ENV
+          echo "AR_aarch64_linux_android=${BIN}/llvm-ar" >> $GITHUB_ENV
+          echo "RANLIB_aarch64_linux_android=${BIN}/llvm-ranlib" >> $GITHUB_ENV
+
+          echo "CC_armv7_linux_androideabi=${BIN}/armv7a-linux-androideabi21-clang" >> $GITHUB_ENV
+          echo "AR_armv7_linux_androideabi=${BIN}/llvm-ar" >> $GITHUB_ENV
+          echo "RANLIB_armv7_linux_androideabi=${BIN}/llvm-ranlib" >> $GITHUB_ENV
+
+          echo "CC_i686_linux_android=${BIN}/i686-linux-android21-clang" >> $GITHUB_ENV
+          echo "AR_i686_linux_android=${BIN}/llvm-ar" >> $GITHUB_ENV
+          echo "RANLIB_i686_linux_android=${BIN}/llvm-ranlib" >> $GITHUB_ENV
+
+          echo "CC_x86_64_linux_android=${BIN}/x86_64-linux-android21-clang" >> $GITHUB_ENV
+          echo "AR_x86_64_linux_android=${BIN}/llvm-ar" >> $GITHUB_ENV
+          echo "RANLIB_x86_64_linux_android=${BIN}/llvm-ranlib" >> $GITHUB_ENV
+
+          # Configure cargo linkers
+          mkdir -p ~/.cargo
+          cat >> ~/.cargo/config.toml << EOF
+          [target.aarch64-linux-android]
+          linker = "${BIN}/aarch64-linux-android21-clang"
+
+          [target.armv7-linux-androideabi]
+          linker = "${BIN}/armv7a-linux-androideabi21-clang"
+
+          [target.i686-linux-android]
+          linker = "${BIN}/i686-linux-android21-clang"
+
+          [target.x86_64-linux-android]
+          linker = "${BIN}/x86_64-linux-android21-clang"
+          EOF
+
+      - name: Build Android APK
+        env:
+          NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+          VITE_TV_MODE: "true"
+        run: npm run tauri android build -- --apk --target aarch64 --target armv7
+
+      - name: Sign APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          # 1. Decode Keystore
+          echo "$KEYSTORE_BASE64" | base64 --decode > release.jks
+
+          # 2. Get the largest unsigned APK path
+          UNSIGNED_APK=$(find src-tauri/gen/android/app/build/outputs/apk -name "*-unsigned.apk" | xargs ls -S | head -n 1)
+
+          # 3. Locate the latest Android Build Tools on the GitHub Runner
+          BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+
+          # 4. Zipalign it
+          $BUILD_TOOLS/zipalign -v -p 4 "$UNSIGNED_APK" app-aligned.apk
+
+          # 5. Sign it
+          $BUILD_TOOLS/apksigner sign --ks release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass pass:"$KEYSTORE_PASSWORD" --key-pass pass:"$KEY_PASSWORD" --out vega-tv-android.apk app-aligned.apk
+
+      - name: Get version
+        id: version
+        run: echo "app_version=$(node -p "require('./package.json').version")" >> $GITHUB_OUTPUT
+
+      - name: Upload APK to Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          TAG="app-v${{ steps.version.outputs.app_version }}"
+          echo "Target release tag: $TAG"
+
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG not found yet. Creating draft release with APK..."
+            gh release create "$TAG" vega-tv-android.apk \
+              --title "Vega v${{ steps.version.outputs.app_version }}" \
+              --notes "Automated release of Vega." \
+              --draft
+          else
+            echo "Release $TAG exists. Uploading vega-tv-android.apk..."
+            for attempt in {1..6}; do
+              if gh release upload "$TAG" vega-tv-android.apk --clobber; then
+                echo "Successfully uploaded APK!"
+                break
+              fi
+              echo "Upload attempt $attempt failed, retrying in 5s..."
+              sleep 5
+            done
+          fi

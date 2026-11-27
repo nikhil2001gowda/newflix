@@ -1,7 +1,7 @@
-import {AxiosStatic} from 'axios';
-import * as cheerio from 'cheerio';
-import {Content} from '../zustand/contentStore';
-import * as Crypto from 'expo-crypto';
+import { AxiosStatic } from "axios";
+import * as cheerio from "cheerio";
+import { Content } from "../zustand/contentStore";
+import { Crypto } from "../../platform/crypto";
 
 export interface ProvidersList {
   name: string;
@@ -22,9 +22,9 @@ export interface Post {
 }
 
 export declare enum TextTrackType {
-  SUBRIP = 'application/x-subrip',
-  TTML = 'application/ttml+xml',
-  VTT = 'text/vtt',
+  SUBRIP = "application/x-subrip",
+  TTML = "application/ttml+xml",
+  VTT = "text/vtt",
 }
 
 export type TextTracks = {
@@ -41,11 +41,27 @@ export interface SkipInterval {
 }
 
 // getStream
+/** JSON-serializable DRM configuration returned by a provider. */
+export interface StreamDrm {
+  type: 'widevine' | 'playready' | 'clearkey' | 'fairplay';
+  licenseServer?: string;
+  /** License request headers, separate from stream/manifest headers. */
+  headers?: Record<string, string>;
+  /** ClearKey key IDs mapped to keys, both 32-character hexadecimal strings. */
+  clearKeys?: Record<string, string>;
+  multiDrm?: boolean;
+  contentId?: string;
+  certificateUrl?: string;
+  base64Certificate?: boolean;
+}
+
 export interface Stream {
+  drm?: StreamDrm;
   server: string;
   link: string;
   type: string;
-  quality?: '360' | '480' | '720' | '1080' | '2160' | string;
+  localBaseDir?: string;
+  quality?: "360" | "480" | "720" | "1080" | "2160" | string;
   tag?: string;
   tags?: string[];
   subtitles?: TextTracks;
@@ -60,16 +76,19 @@ export interface Info {
   logo?: string;
   poster?: string;
   synopsis: string;
+  description?: string;
+  year?: string | number;
+  runtime?: string;
   imdbId?: string;
   tmdbId?: number | string;
   type: string;
   quickDownload?: boolean;
   populateMeta?: boolean;
   webUrl?: string;
+  trailerUrl?: string;
   tags?: string[];
   cast?: string[];
   rating?: string;
-  trailerUrl?: string;
   linkList: Link[];
 }
 // getEpisodeLinks
@@ -92,7 +111,7 @@ export interface Link {
   directLinks?: {
     title: string;
     link: string;
-    type?: 'movie' | 'series';
+    type?: "movie" | "series";
     description?: string;
     image?: string;
     quickDownload?: boolean;
@@ -156,7 +175,7 @@ export interface ProviderType {
     providerContext,
   }: {
     link: string;
-    provider: Content['provider'];
+    provider: Content["provider"];
     providerContext: ProviderContext;
   }) => Promise<Info>;
   GetSearchPosts: ({
@@ -207,68 +226,11 @@ export interface OpenWebViewResult {
   cookieMap: Record<string, string>;
   // The User-Agent used by the WebView.
   userAgent: string;
+  // Expiry timestamp in seconds
+  expires?: number;
   // The URL that was opened.
   url: string;
-  // Session expiry timestamp if known
-  expires?: number;
 }
-
-export type SettingsFieldType =
-  | 'text'
-  | 'toggle'
-  | 'select'
-  | 'multiselect'
-  | 'number';
-
-export interface SelectOption {
-  label: string;
-  value: string;
-}
-
-export interface BaseSettingsField {
-  key: string;
-  label: string;
-  description?: string;
-  type: SettingsFieldType;
-}
-
-export interface TextSettingsField extends BaseSettingsField {
-  type: 'text';
-  placeholder?: string;
-  defaultValue?: string;
-}
-
-export interface ToggleSettingsField extends BaseSettingsField {
-  type: 'toggle';
-  defaultValue?: boolean;
-}
-
-export interface SelectSettingsField extends BaseSettingsField {
-  type: 'select';
-  options: SelectOption[];
-  defaultValue?: string;
-}
-
-export interface MultiSelectSettingsField extends BaseSettingsField {
-  type: 'multiselect';
-  options: SelectOption[];
-  defaultValue?: string[];
-}
-
-export interface NumberSettingsField extends BaseSettingsField {
-  type: 'number';
-  min?: number;
-  max?: number;
-  step?: number;
-  defaultValue?: number;
-}
-
-export type SettingsField =
-  | TextSettingsField
-  | ToggleSettingsField
-  | SelectSettingsField
-  | MultiSelectSettingsField
-  | NumberSettingsField;
 
 export interface ProviderKvStore {
   get: <T = unknown>(key: string) => Promise<T | undefined>;
@@ -277,6 +239,57 @@ export interface ProviderKvStore {
   keys: () => Promise<string[]>;
   clear: () => Promise<void>;
 }
+
+interface SettingsFieldBase {
+  key: string;
+  label: string;
+  description?: string;
+}
+
+interface SettingsTextField extends SettingsFieldBase {
+  type: "text";
+  defaultValue?: string;
+  placeholder?: string;
+}
+
+interface SettingsToggleField extends SettingsFieldBase {
+  type: "toggle";
+  defaultValue?: boolean;
+}
+
+interface SettingsSelectField extends SettingsFieldBase {
+  type: "select";
+  options: { label: string; value: string }[];
+  defaultValue?: string;
+}
+
+interface SettingsMultiSelectField extends SettingsFieldBase {
+  type: "multiselect";
+  options: { label: string; value: string }[];
+  defaultValue?: string[];
+}
+
+interface SettingsNumberField extends SettingsFieldBase {
+  type: "number";
+  defaultValue?: number;
+  min?: number;
+  max?: number;
+}
+
+export interface SettingsButtonField extends SettingsFieldBase {
+  type: "button";
+  /** Optional button text; defaults to label. */
+  buttonLabel?: string;
+  defaultValue?: never;
+}
+
+export type SettingsField =
+  | SettingsButtonField
+  | SettingsTextField
+  | SettingsToggleField
+  | SettingsSelectField
+  | SettingsMultiSelectField
+  | SettingsNumberField;
 
 export type ProviderContext = {
   axios: AxiosStatic;
@@ -290,191 +303,189 @@ export type ProviderContext = {
     options?: OpenWebViewOptions,
   ) => Promise<OpenWebViewResult>;
   kvStore: ProviderKvStore;
-  /** Existing cookies for this source author and URL; does not open a browser. */
-  getCookies?: (url: string) => Promise<Record<string, string>>;
 };
 
 export type ISO639_1 =
-  | 'aa'
-  | 'ab'
-  | 'ae'
-  | 'af'
-  | 'ak'
-  | 'am'
-  | 'an'
-  | 'ar'
-  | 'as'
-  | 'av'
-  | 'ay'
-  | 'az'
-  | 'ba'
-  | 'be'
-  | 'bg'
-  | 'bi'
-  | 'bm'
-  | 'bn'
-  | 'bo'
-  | 'br'
-  | 'bs'
-  | 'ca'
-  | 'ce'
-  | 'ch'
-  | 'co'
-  | 'cr'
-  | 'cs'
-  | 'cu'
-  | 'cv'
-  | 'cy'
-  | 'da'
-  | 'de'
-  | 'dv'
-  | 'dz'
-  | 'ee'
-  | 'el'
-  | 'en'
-  | 'eo'
-  | 'es'
-  | 'et'
-  | 'eu'
-  | 'fa'
-  | 'ff'
-  | 'fi'
-  | 'fj'
-  | 'fo'
-  | 'fr'
-  | 'fy'
-  | 'ga'
-  | 'gd'
-  | 'gl'
-  | 'gn'
-  | 'gu'
-  | 'gv'
-  | 'ha'
-  | 'he'
-  | 'hi'
-  | 'ho'
-  | 'hr'
-  | 'ht'
-  | 'hu'
-  | 'hy'
-  | 'hz'
-  | 'ia'
-  | 'id'
-  | 'ie'
-  | 'ig'
-  | 'ii'
-  | 'ik'
-  | 'io'
-  | 'is'
-  | 'it'
-  | 'iu'
-  | 'ja'
-  | 'jv'
-  | 'ka'
-  | 'kg'
-  | 'ki'
-  | 'kj'
-  | 'kk'
-  | 'kl'
-  | 'km'
-  | 'kn'
-  | 'ko'
-  | 'kr'
-  | 'ks'
-  | 'ku'
-  | 'kv'
-  | 'kw'
-  | 'ky'
-  | 'la'
-  | 'lb'
-  | 'lg'
-  | 'li'
-  | 'ln'
-  | 'lo'
-  | 'lt'
-  | 'lu'
-  | 'lv'
-  | 'mg'
-  | 'mh'
-  | 'mi'
-  | 'mk'
-  | 'ml'
-  | 'mn'
-  | 'mr'
-  | 'ms'
-  | 'mt'
-  | 'my'
-  | 'na'
-  | 'nb'
-  | 'nd'
-  | 'ne'
-  | 'ng'
-  | 'nl'
-  | 'nn'
-  | 'no'
-  | 'nr'
-  | 'nv'
-  | 'ny'
-  | 'oc'
-  | 'oj'
-  | 'om'
-  | 'or'
-  | 'os'
-  | 'pa'
-  | 'pi'
-  | 'pl'
-  | 'ps'
-  | 'pt'
-  | 'qu'
-  | 'rm'
-  | 'rn'
-  | 'ro'
-  | 'ru'
-  | 'rw'
-  | 'sa'
-  | 'sc'
-  | 'sd'
-  | 'se'
-  | 'sg'
-  | 'si'
-  | 'sk'
-  | 'sl'
-  | 'sm'
-  | 'sn'
-  | 'so'
-  | 'sq'
-  | 'sr'
-  | 'ss'
-  | 'st'
-  | 'su'
-  | 'sv'
-  | 'sw'
-  | 'ta'
-  | 'te'
-  | 'tg'
-  | 'th'
-  | 'ti'
-  | 'tk'
-  | 'tl'
-  | 'tn'
-  | 'to'
-  | 'tr'
-  | 'ts'
-  | 'tt'
-  | 'tw'
-  | 'ty'
-  | 'ug'
-  | 'uk'
-  | 'ur'
-  | 'uz'
-  | 've'
-  | 'vi'
-  | 'vo'
-  | 'wa'
-  | 'wo'
-  | 'xh'
-  | 'yi'
-  | 'yo'
-  | 'za'
-  | 'zh'
-  | 'zu';
+  | "aa"
+  | "ab"
+  | "ae"
+  | "af"
+  | "ak"
+  | "am"
+  | "an"
+  | "ar"
+  | "as"
+  | "av"
+  | "ay"
+  | "az"
+  | "ba"
+  | "be"
+  | "bg"
+  | "bi"
+  | "bm"
+  | "bn"
+  | "bo"
+  | "br"
+  | "bs"
+  | "ca"
+  | "ce"
+  | "ch"
+  | "co"
+  | "cr"
+  | "cs"
+  | "cu"
+  | "cv"
+  | "cy"
+  | "da"
+  | "de"
+  | "dv"
+  | "dz"
+  | "ee"
+  | "el"
+  | "en"
+  | "eo"
+  | "es"
+  | "et"
+  | "eu"
+  | "fa"
+  | "ff"
+  | "fi"
+  | "fj"
+  | "fo"
+  | "fr"
+  | "fy"
+  | "ga"
+  | "gd"
+  | "gl"
+  | "gn"
+  | "gu"
+  | "gv"
+  | "ha"
+  | "he"
+  | "hi"
+  | "ho"
+  | "hr"
+  | "ht"
+  | "hu"
+  | "hy"
+  | "hz"
+  | "ia"
+  | "id"
+  | "ie"
+  | "ig"
+  | "ii"
+  | "ik"
+  | "io"
+  | "is"
+  | "it"
+  | "iu"
+  | "ja"
+  | "jv"
+  | "ka"
+  | "kg"
+  | "ki"
+  | "kj"
+  | "kk"
+  | "kl"
+  | "km"
+  | "kn"
+  | "ko"
+  | "kr"
+  | "ks"
+  | "ku"
+  | "kv"
+  | "kw"
+  | "ky"
+  | "la"
+  | "lb"
+  | "lg"
+  | "li"
+  | "ln"
+  | "lo"
+  | "lt"
+  | "lu"
+  | "lv"
+  | "mg"
+  | "mh"
+  | "mi"
+  | "mk"
+  | "ml"
+  | "mn"
+  | "mr"
+  | "ms"
+  | "mt"
+  | "my"
+  | "na"
+  | "nb"
+  | "nd"
+  | "ne"
+  | "ng"
+  | "nl"
+  | "nn"
+  | "no"
+  | "nr"
+  | "nv"
+  | "ny"
+  | "oc"
+  | "oj"
+  | "om"
+  | "or"
+  | "os"
+  | "pa"
+  | "pi"
+  | "pl"
+  | "ps"
+  | "pt"
+  | "qu"
+  | "rm"
+  | "rn"
+  | "ro"
+  | "ru"
+  | "rw"
+  | "sa"
+  | "sc"
+  | "sd"
+  | "se"
+  | "sg"
+  | "si"
+  | "sk"
+  | "sl"
+  | "sm"
+  | "sn"
+  | "so"
+  | "sq"
+  | "sr"
+  | "ss"
+  | "st"
+  | "su"
+  | "sv"
+  | "sw"
+  | "ta"
+  | "te"
+  | "tg"
+  | "th"
+  | "ti"
+  | "tk"
+  | "tl"
+  | "tn"
+  | "to"
+  | "tr"
+  | "ts"
+  | "tt"
+  | "tw"
+  | "ty"
+  | "ug"
+  | "uk"
+  | "ur"
+  | "uz"
+  | "ve"
+  | "vi"
+  | "vo"
+  | "wa"
+  | "wo"
+  | "xh"
+  | "yi"
+  | "yo"
+  | "za"
+  | "zh"
+  | "zu";
