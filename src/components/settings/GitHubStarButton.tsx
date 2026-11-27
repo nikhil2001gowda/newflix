@@ -43,7 +43,7 @@ export const GitHubStarButton: React.FC = () => {
           ))}
         </span>
       </span>
-      <span>{celebrating ? "You are a star!" : "Star Vega on GitHub"}</span>
+      <span>{celebrating ? "You are a star!" : "Star Newflix on GitHub"}</span>
       <ExternalLink
         className="github-star-external"
         size={18}

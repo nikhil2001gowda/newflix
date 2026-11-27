@@ -123,7 +123,7 @@ export const Sidebar: React.FC = () => {
           >
             <Menu size={20} />
           </FocusableButton>
-          <div className="sidebar-logo" aria-label="Vega" data-tauri-drag-region>
+          <div className="sidebar-logo" aria-label="Newflix" data-tauri-drag-region>
             <span className="sidebar-brand-icon" aria-hidden="true" data-tauri-drag-region />
             <span className="sidebar-brand-name" data-tauri-drag-region>Newflix</span>
           </div>

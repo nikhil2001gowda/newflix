@@ -11,7 +11,7 @@ import {
 import {useDialogFocusBoundary} from '../../lib/hooks/useDialogFocusBoundary';
 import {FocusableButton} from '../layout/FocusableButton';
 
-export const BROWSER_EXTENSION_STORE_URL = 'https://chromewebstore.google.com/detail/vega/iofleagpffjfcaegclkgbjjfeoinmjhe';
+export const BROWSER_EXTENSION_STORE_URL = 'https://newflix.mewlabs.in';
 
 export function browserExtensionRequired() {
   if (isTauriRuntime() || import.meta.env.VITE_TV_HOST) return false;

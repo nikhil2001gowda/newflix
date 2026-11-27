@@ -109,7 +109,7 @@ async function checkGitHubUpdates(
       currentVersion,
       targetVersion: latestVersion,
       releaseNotes:
-        formatReleaseNotes(release.body) || 'A new version of Vega is available.',
+        formatReleaseNotes(release.body) || 'A new version of Newflix is available.',
       releaseUrl:
         release.html_url && isSafeHttpUrl(release.html_url)
           ? release.html_url
@@ -123,7 +123,7 @@ async function checkGitHubUpdates(
   if (manual) {
     toast({
       title: 'Up to Date',
-      message: 'You are already on the latest version of Vega.',
+      message: 'You are already on the latest version of Newflix.',
       type: 'success',
     });
   }
@@ -140,7 +140,7 @@ async function checkDesktopUpdates(
     if (manual) {
       toast({
         title: 'Up to Date',
-        message: 'You are already on the latest version of Vega Desktop.',
+        message: 'You are already on the latest version of Newflix Desktop.',
         type: 'success',
       });
     }
@@ -390,7 +390,7 @@ export const retryAppUpdate = async (): Promise<void> => {
       useAppUpdateStore.getState().reset();
       toast({
         title: 'Up to Date',
-        message: 'You are already on the latest version of Vega Desktop.',
+        message: 'You are already on the latest version of Newflix Desktop.',
         type: 'success',
       });
       return;

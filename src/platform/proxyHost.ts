@@ -2,7 +2,7 @@ import type {PlatformHost, HostRequest} from './host';
 
 const preferenceKey = 'vega_web_proxy_enabled';
 export function proxyEnabled(): boolean {
-  try {return localStorage.getItem(preferenceKey) === 'true';} catch {return false;}
+  try {return localStorage.getItem(preferenceKey) !== 'false';} catch {return true;}
 }
 export function enableProxy(): void {
   localStorage.setItem(preferenceKey, 'true');
@@ -15,13 +15,13 @@ async function proxyCall(path: string, body: unknown, signal?: AbortSignal) {
     body: JSON.stringify(body), signal,
   });
   if (response.headers.get('cf-mitigated') === 'challenge') {
-    throw new Error('Vega verification expired. Reload Vega to complete verification, then retry.');
+    throw new Error('Newflix verification expired. Reload Newflix to complete verification, then retry.');
   }
   if (!response.headers.get('content-type')?.includes('application/json')) {
-    throw new Error('The Vega proxy is unavailable. Reload to complete website verification or install the extension.');
+    throw new Error('The Newflix proxy is unavailable. Reload to complete website verification.');
   }
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'The Vega proxy request failed.');
+  if (!response.ok) throw new Error(result.error || 'The Newflix proxy request failed.');
   return result;
 }
 
