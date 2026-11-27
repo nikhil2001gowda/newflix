@@ -54,15 +54,11 @@
   width: 30px;
   height: 30px;
   flex: 0 0 30px;
-  background-color: var(--primary);
-  -webkit-mask-image: url("/vega-brand-icon.svg");
-  mask-image: url("/vega-brand-icon.svg");
-  -webkit-mask-position: center;
-  mask-position: center;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-size: contain;
-  mask-size: contain;
+  border-radius: 8px;
+  background-image: url("/vega-app-icon.png");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
 }
 
 .sidebar-brand-name {

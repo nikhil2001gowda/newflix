@@ -91,7 +91,7 @@ export const SettingsPage: React.FC = () => {
       const { ask } = await import("@tauri-apps/plugin-dialog");
       if (
         !(await ask(
-          `This restores ${describeBackupSections(backup)}. Sections absent from the backup stay unchanged. Vega will reload after restoring.`,
+          `This restores ${describeBackupSections(backup)}. Sections absent from the backup stay unchanged. Newflix will reload after restoring.`,
           { title: "Restore backup?", kind: "warning" },
         ))
       ) {
@@ -279,7 +279,7 @@ export const SettingsPage: React.FC = () => {
           <div className="settings-card">
             <div className="settings-row">
               <div className="settings-info">
-                <h3 className="label-lg">{isTauriRuntime() ? "Vega Desktop" : "Vega"}</h3>
+                <h3 className="label-lg">{isTauriRuntime() ? "Newflix Desktop" : "Newflix"}</h3>
                 <p className="body-md text-muted">{appVersion}</p>
                 {(isTauriRuntime() || webosVersion) && (
                   <FocusableButton
@@ -379,7 +379,7 @@ export const SettingsPage: React.FC = () => {
                   <div className="settings-info">
                     <h3 className="label-lg">Browser Extension</h3>
                     <p className="body-md text-muted">
-                      Install the Vega browser extension for better playback and provider compatibility.
+                      Install the Newflix browser extension for better playback and provider compatibility.
                     </p>
                   </div>
                   <FocusableButton

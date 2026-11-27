@@ -157,9 +157,21 @@ export class ExtensionStorage {
     let sources =
       mainStorage.getArray<ProviderSource>(ExtensionKeys.PROVIDER_SOURCES) ||
       [];
+    // Auto-heal any stored URL that mistakenly included trailing /manifest.json
+    let healed = false;
+    sources = sources.map(s => {
+      if (s.url && s.url.endsWith('/manifest.json')) {
+        healed = true;
+        return { ...s, url: s.url.replace(/\/manifest\.json$/, '') };
+      }
+      return s;
+    });
+    if (healed) {
+      mainStorage.setArray(ExtensionKeys.PROVIDER_SOURCES, sources);
+    }
     if (sources.length === 0) {
       const defaultUrl =
-        'https://raw.githubusercontent.com/nikhil2001gowda/newflix-providers/main/manifest.json';
+        'https://raw.githubusercontent.com/nikhil2001gowda/newflix-providers/main';
       this.addProviderSources('nikhil2001gowda', defaultUrl);
       this.setDefaultProviderSource('nikhil2001gowda');
       sources =
@@ -178,9 +190,20 @@ export class ExtensionStorage {
    * Get all provider sources
    */
   getProviderSources(): ProviderSource[] {
-    return (
-      mainStorage.getArray<ProviderSource>(ExtensionKeys.PROVIDER_SOURCES) || []
-    );
+    const sources =
+      mainStorage.getArray<ProviderSource>(ExtensionKeys.PROVIDER_SOURCES) || [];
+    let healed = false;
+    const cleaned = sources.map(s => {
+      if (s.url && s.url.endsWith('/manifest.json')) {
+        healed = true;
+        return { ...s, url: s.url.replace(/\/manifest\.json$/, '') };
+      }
+      return s;
+    });
+    if (healed) {
+      mainStorage.setArray(ExtensionKeys.PROVIDER_SOURCES, cleaned);
+    }
+    return cleaned;
   }
 
   /**

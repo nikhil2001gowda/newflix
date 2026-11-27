@@ -178,7 +178,7 @@ export class ExtensionStorage {
       [];
     if (sources.length === 0) {
       const defaultUrl =
-        'https://raw.githubusercontent.com/nikhil2001gowda/newflix-providers/main/manifest.json';
+        'https://raw.githubusercontent.com/nikhil2001gowda/newflix-providers/main';
       this.addProviderSources('nikhil2001gowda', defaultUrl);
       this.setDefaultProviderSource('nikhil2001gowda');
       sources =

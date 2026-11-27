@@ -1,4 +1,4 @@
-export const GITHUB_REPO = 'vega-org/vega-desktop';
+export const GITHUB_REPO = 'nikhil2001gowda/newflix';
 export const GITHUB_RELEASES_API = `https://api.github.com/repos/${GITHUB_REPO}/releases`;
 const PLACEHOLDER_NOTES_PATTERN = /^automated release of vega\.?$/i;
 
@@ -153,7 +153,7 @@ export async function fetchGitHubReleaseInfo(
   const cleanVersion = normalizeVersion(version);
   const defaultUrl = buildReleaseTagUrl(version);
   const fallbackNotes =
-    formatReleaseNotes(fallbackBody) || 'A new version of Vega is available.';
+    formatReleaseNotes(fallbackBody) || 'A new version of Newflix is available.';
 
   if (!cleanVersion) {
     return { notes: fallbackNotes, releaseUrl: defaultUrl };
@@ -184,7 +184,7 @@ export async function fetchGitHubReleaseInfo(
   const notes =
     formatReleaseNotes(releaseData?.body) ||
     formatReleaseNotes(fallbackBody) ||
-    'A new version of Vega is available.';
+    'A new version of Newflix is available.';
   const releaseUrl =
     releaseData?.html_url && isSafeHttpUrl(releaseData.html_url)
       ? releaseData.html_url

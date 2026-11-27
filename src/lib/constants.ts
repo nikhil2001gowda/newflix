@@ -49,7 +49,7 @@ export const themes: { name: string; color: string }[] = [
 ];
 
 export const socialLinks = {
-  github: 'https://github.com/vega-org/vega-desktop',
-  discord: 'https://discord.gg/cr42m6maWy',
-  sponsor: 'https://github.com/sponsors/Zenda-Cross',
+  github: 'https://github.com/nikhil2001gowda/newflix',
+  discord: 'https://newflix.mewlabs.in',
+  sponsor: 'https://github.com/nikhil2001gowda/newflix-providers',
 };

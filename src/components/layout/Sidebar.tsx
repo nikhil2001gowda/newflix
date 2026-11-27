@@ -125,7 +125,7 @@ export const Sidebar: React.FC = () => {
           </FocusableButton>
           <div className="sidebar-logo" aria-label="Vega" data-tauri-drag-region>
             <span className="sidebar-brand-icon" aria-hidden="true" data-tauri-drag-region />
-            <span className="sidebar-brand-name" data-tauri-drag-region>Vega</span>
+            <span className="sidebar-brand-name" data-tauri-drag-region>Newflix</span>
           </div>
         </div>
 
