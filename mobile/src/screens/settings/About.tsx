@@ -221,7 +221,7 @@ export const checkForUpdate = async (
   try {
     const beta = settingsStorage.getUpdateChannel() === 'beta';
     const endpoint = beta ? 'releases?per_page=100' : 'releases/latest';
-    const res = await fetch(`https://api.github.com/repos/vega-org/vega-app/${endpoint}`);
+    const res = await fetch(`https://api.github.com/repos/nikhil2001gowda/newflix/${endpoint}`);
     if (res.status === 403 || res.status === 429) {
       ToastAndroid.show(
         'GitHub API rate limit exceeded. Please wait a few minutes before trying again.',

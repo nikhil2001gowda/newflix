@@ -3,7 +3,7 @@ import {mainStorage} from '../storage/StorageService';
 import useAppDialogStore from '../zustand/appDialogStore';
 import {compareAppVersions} from './appUpdateReleases';
 
-const NOTICE_URL = 'https://cdn.jsdelivr.net/gh/vega-org/vega-app@main/startup-notice.json';
+const NOTICE_URL = 'https://cdn.jsdelivr.net/gh/nikhil2001gowda/newflix@main/startup-notice.json';
 const MAX_NOTICE_SIZE = 16_384;
 
 interface Notice {
